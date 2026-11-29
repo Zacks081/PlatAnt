@@ -145,15 +145,26 @@ export function PaydayForm({
               <span className="font-semibold text-estado-regular">Tu primer pago.</span>{" "}
               {state.prior.message}
             </p>
+            <FieldCard>
+              <SelectRow
+                name="priorSource"
+                label="Dónde la tienes"
+                options={POCKETS}
+                defaultValue="account"
+              />
+            </FieldCard>
+            <Button type="submit" name="prior" value="included" size="lg" disabled={isPending}>
+              Sí, ya la incluí en mi saldo inicial
+            </Button>
             <Button
               type="submit"
               name="prior"
-              value="yes"
+              value="separate"
+              variant="outline"
               size="lg"
               disabled={isPending}
-              className="w-full"
             >
-              Sí, ya la tengo apartada
+              Sí, quedó fuera del saldo inicial
             </Button>
             <Button
               type="submit"
@@ -167,7 +178,7 @@ export function PaydayForm({
               No, apártala de este pago
             </Button>
             <p className="text-[13px] text-estado-regular-texto">
-              Si ya la tienes, sigue apartada pero no sale de este pago.
+              Elige si ya habías contado esa plata al escribir tus saldos de inicio.
             </p>
           </div>
         ) : (

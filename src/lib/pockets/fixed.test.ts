@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   nextDueDate,
   pocketActionFromSlug,
+  pocketDue,
   pocketMovementLabel,
   pocketProgress,
   quincenaPocketTotals,
@@ -30,6 +31,15 @@ describe("bolsillo de un gasto fijo", () => {
       month: 2,
       day: 28,
     });
+  });
+
+  it("da prioridad al vencimiento pendiente aunque haya otro pagado este mes", () => {
+    expect(
+      pocketDue({ year: 2026, month: 11, day: 22 }, 20, {
+        unpaidDueOn: "2026-11-20",
+        lastPaymentOn: "2026-11-02",
+      }),
+    ).toEqual({ dueOn: "2026-11-20", paidThisMonth: false });
   });
 
   it("las acciones por su nombre en la dirección", () => {

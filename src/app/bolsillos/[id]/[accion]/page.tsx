@@ -53,13 +53,13 @@ async function PocketAction({ params }: Props) {
     pocketName: pocket.fixed.name,
   };
   const back = fixedPocketPath(id);
+  const fundedSource = pocket.funds.cash > pocket.funds.account ? "cash" : "account";
 
   if (action === "pay") {
-    // Un pago por mes: si ya se pagó este mes, no se vuelve a pagar.
     const lastPayment = pocket.movements.find((movement) => movement.kind === "expense");
     const due = pocketDue(today, pocket.fixed.due_day, {
       unpaidDueOn: pocket.nextDueOn,
-      lastPaymentOn: lastPayment?.occurred_on ?? null,
+      lastPaymentOn: lastPayment?.fixed_due_on ?? lastPayment?.occurred_on ?? null,
     });
     if (due.paidThisMonth && lastPayment) {
       return (
@@ -90,7 +90,9 @@ async function PocketAction({ params }: Props) {
         <ItemHeader backHref={back} title={`Pagar ${pocket.fixed.name}`} />
         <PocketPayForm
           {...common}
-          action={payFromPocket.bind(null, id)}
+          action={payFromPocket.bind(null, id, due.dueOn)}
+          dueLabel={onDayLabel(due.dueOn, today)}
+          source={fundedSource}
           initial={{ amount: pocket.fixed.amount, date: formatIsoDate(today) }}
           recordedAs={`Pago ${pocket.fixed.name}`}
         />
@@ -109,6 +111,7 @@ async function PocketAction({ params }: Props) {
         action={movePocketMoney.bind(null, id, into)}
         initial={{ amount: into && missing > 0 ? missing : undefined, date: formatIsoDate(today) }}
         into={into}
+        source={into ? "account" : fundedSource}
       />
     </Screen>
   );

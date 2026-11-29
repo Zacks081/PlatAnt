@@ -8,7 +8,13 @@ import { BackLink, Screen, ScreenFallback } from "@/components/onboarding/screen
 import { buttonVariants } from "@/components/ui/button";
 import { todayInTimeZone } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { getBalances, getMovements, getPockets, openApp } from "@/lib/movements/data";
+import {
+  getBalances,
+  getMovements,
+  getPockets,
+  getReconciliationBalance,
+  openApp,
+} from "@/lib/movements/data";
 import { POCKET_NOUNS, POCKET_PATHS, pocketFromSlug } from "@/lib/pockets/pockets";
 import { cn } from "@/lib/utils";
 
@@ -35,8 +41,12 @@ async function Pocket({ params }: Props) {
   if (!pocketId) notFound();
 
   const filters = { range: null, type: null, categoryId: null, pocketId };
-  const [balances, recent] = await Promise.all([getBalances(db), getMovements(db, filters, 5)]);
-  const balance = balances[kind];
+  const [balance, balances, recent] = await Promise.all([
+    getReconciliationBalance(db, kind),
+    getBalances(db),
+    getMovements(db, filters, 5),
+  ]);
+  const reserved = balance - balances[kind];
   const nouns = POCKET_NOUNS[kind];
   const isNegative = balance < 0;
   const path = POCKET_PATHS[kind];
@@ -78,6 +88,14 @@ async function Pocket({ params }: Props) {
             "Es lo que calcula la app con tus movimientos. Si no coincide con lo que tienes, cuadra el saldo."
           )}
         </p>
+        {reserved > 0 && (
+          <p className="mt-1 text-sm text-muted-foreground">
+            Apartado en bolsillos:{" "}
+            <span className="font-semibold text-apartado">
+              {formatMoney(reserved, { currency: user.currency })}
+            </span>
+          </p>
+        )}
         <Link
           href={`/cuadrar/${kind === "account" ? "cuenta" : "efectivo"}`}
           className={cn(buttonVariants({ size: "lg" }), "mt-4 w-full")}
