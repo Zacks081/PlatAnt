@@ -169,14 +169,14 @@ isOneToOne: false
                   ]
                 },"movements": {
                   Row: {
-                    "amount": number,"category_id": string | null,"created_at": string,"description": string | null,"id": string,"kind": Database["public"]['Enums']["movement_kind"],"occurred_on": string,"origin": Database["public"]['Enums']["movement_origin"],"parent_id": string | null,"pay_period_id": string | null,"pocket_id": string,"to_pocket_id": string | null,"user_id": string
+                    "amount": number,"category_id": string | null,"created_at": string,"description": string | null,"fixed_due_on": string | null,"fixed_prior": boolean,"fixed_source": Database["public"]['Enums']["pocket_kind"],"id": string,"kind": Database["public"]['Enums']["movement_kind"],"occurred_on": string,"origin": Database["public"]['Enums']["movement_origin"],"parent_id": string | null,"pay_period_id": string | null,"pocket_id": string,"to_pocket_id": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"category_id"?: string | null,"created_at"?: string,"description"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["movement_kind"],"occurred_on": string,"origin"?: Database["public"]['Enums']["movement_origin"],"parent_id"?: string | null,"pay_period_id"?: string | null,"pocket_id": string,"to_pocket_id"?: string | null,"user_id"?: string
+                    "amount": number,"category_id"?: string | null,"created_at"?: string,"description"?: string | null,"fixed_due_on"?: string | null,"fixed_prior"?: boolean,"fixed_source"?: Database["public"]['Enums']["pocket_kind"],"id"?: string,"kind": Database["public"]['Enums']["movement_kind"],"occurred_on": string,"origin"?: Database["public"]['Enums']["movement_origin"],"parent_id"?: string | null,"pay_period_id"?: string | null,"pocket_id": string,"to_pocket_id"?: string | null,"user_id"?: string
                   }
                   Update: {
-                    "amount"?: number,"category_id"?: string | null,"created_at"?: string,"description"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["movement_kind"],"occurred_on"?: string,"origin"?: Database["public"]['Enums']["movement_origin"],"parent_id"?: string | null,"pay_period_id"?: string | null,"pocket_id"?: string,"to_pocket_id"?: string | null,"user_id"?: string
+                    "amount"?: number,"category_id"?: string | null,"created_at"?: string,"description"?: string | null,"fixed_due_on"?: string | null,"fixed_prior"?: boolean,"fixed_source"?: Database["public"]['Enums']["pocket_kind"],"id"?: string,"kind"?: Database["public"]['Enums']["movement_kind"],"occurred_on"?: string,"origin"?: Database["public"]['Enums']["movement_origin"],"parent_id"?: string | null,"pay_period_id"?: string | null,"pocket_id"?: string,"to_pocket_id"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -327,8 +327,14 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "delete_pay_period":
+            "check_pay_period_reserves":
+{ Args: { "p_include_prior": boolean,"p_period": string }; Returns: undefined
+                           },
+"delete_pay_period":
 { Args: { "p_id": string }; Returns: undefined
+                           },
+"fixed_pocket_funds":
+{ Args: { "p_kind": Database["public"]['Enums']["pocket_kind"],"p_pocket": string }; Returns: number
                            },
 "fixed_set_aside_targets":
 { Args: { "p_period": string }; Returns: {
@@ -360,13 +366,13 @@ isOneToOne: false
         isSetofReturn: false
       } },
 "move_fixed_pocket":
-{ Args: { "p_amount": number,"p_fixed_expense": string,"p_into_pocket": boolean,"p_occurred_on": string }; Returns: string
+{ Args: { "p_amount": number,"p_fixed_expense": string,"p_into_pocket": boolean,"p_occurred_on": string,"p_source"?: Database["public"]['Enums']["pocket_kind"] }; Returns: string
                            },
 "open_pay_period":
-{ Args: { "p_amount": number,"p_ask_prior"?: boolean,"p_expected_end_on": string,"p_pay_month": string,"p_pay_slot": number,"p_pocket_kind"?: Database["public"]['Enums']["pocket_kind"],"p_prior_covered"?: boolean,"p_received_on": string }; Returns: string
+{ Args: { "p_amount": number,"p_ask_prior"?: boolean,"p_expected_end_on": string,"p_pay_month": string,"p_pay_slot": number,"p_pocket_kind"?: Database["public"]['Enums']["pocket_kind"],"p_prior_covered"?: boolean,"p_prior_in_balance"?: boolean,"p_prior_source"?: Database["public"]['Enums']["pocket_kind"],"p_received_on": string }; Returns: string
                            },
 "pay_fixed_expense":
-{ Args: { "p_amount": number,"p_cover_from_account"?: boolean,"p_fixed_expense": string,"p_occurred_on": string }; Returns: string
+{ Args: { "p_amount": number,"p_cover_from_account"?: boolean,"p_due_on"?: string,"p_fixed_expense": string,"p_occurred_on": string,"p_source"?: Database["public"]['Enums']["pocket_kind"] }; Returns: string
                            },
 "pay_instance_key":
 { Args: { "p_month": string,"p_slot": number }; Returns: number
@@ -381,6 +387,9 @@ isOneToOne: false
                            },
 "reconcile_pocket":
 { Args: { "p_actual": number,"p_expected": number,"p_kind": Database["public"]['Enums']["pocket_kind"] }; Returns: number
+                           },
+"reconciliation_balance":
+{ Args: { "p_kind": Database["public"]['Enums']["pocket_kind"] }; Returns: number
                            },
 "save_credit_card":
 { Args: { "p_debt": number,"p_monthly_rate": number,"p_payment_day": number,"p_rate_is_estimated": boolean,"p_statement_day": number }; Returns: string
@@ -398,7 +407,7 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "update_pay_period":
-{ Args: { "p_amount": number,"p_id": string,"p_pocket_kind"?: Database["public"]['Enums']["pocket_kind"],"p_received_on": string }; Returns: undefined
+{ Args: { "p_amount": number,"p_expected_end_on"?: string,"p_id": string,"p_pocket_kind"?: Database["public"]['Enums']["pocket_kind"],"p_received_on": string }; Returns: undefined
                            }
           }
           Enums: {

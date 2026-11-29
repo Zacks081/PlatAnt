@@ -53,11 +53,10 @@ async function FixedPocket({ params, searchParams }: Props) {
   const money = (amount: number) => formatMoney(amount, { currency: user.currency });
   const { fixed, balance } = pocket;
   const progress = pocketProgress(balance, fixed.amount);
-  // Un pago por mes: si ya se pagó este mes, no falta nada hasta el mes siguiente.
   const lastPayment = pocket.movements.find((movement) => movement.kind === "expense");
   const { dueOn, paidThisMonth } = pocketDue(today, fixed.due_day, {
     unpaidDueOn: pocket.nextDueOn,
-    lastPaymentOn: lastPayment?.occurred_on ?? null,
+    lastPaymentOn: lastPayment?.fixed_due_on ?? lastPayment?.occurred_on ?? null,
   });
   const path = fixedPocketPath(id);
 
@@ -85,6 +84,16 @@ async function FixedPocket({ params, searchParams }: Props) {
           de {money(fixed.amount)} · {paidThisMonth ? "el próximo vence" : "vence"}{" "}
           {onDayLabel(dueOn, today)}
         </p>
+        {balance > 0 && (
+          <p className="text-sm text-muted-foreground">
+            {[
+              pocket.funds.account > 0 && `${money(pocket.funds.account)} en cuenta`,
+              pocket.funds.cash > 0 && `${money(pocket.funds.cash)} en efectivo`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        )}
         {paidThisMonth ? (
           <p className="mt-2.5 flex items-center gap-1.5 text-sm text-muted-foreground">
             <Check aria-hidden="true" className="size-4 text-libre" />

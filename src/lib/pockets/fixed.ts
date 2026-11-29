@@ -31,10 +31,8 @@ export function nextDueDate(today: CalendarDate, dueDay: number): CalendarDate {
 }
 
 /**
- * Qué vencimiento muestra el bolsillo. Un gasto fijo se paga una vez por mes: si ya hay un
- * pago este mes, ese mes está pagado y lo que sigue es el vencimiento del mes siguiente. Si
- * no, el vencimiento pendiente más cercano (aunque ya haya pasado) o, si no tiene ninguno
- * apartado, el próximo según su día.
+ * Prioriza el vencimiento pendiente más antiguo, aunque ya se haya pagado otro este mes.
+ * Sin un pendiente registrado, muestra el siguiente vencimiento según el calendario.
  */
 export function pocketDue(
   today: CalendarDate,
@@ -42,6 +40,7 @@ export function pocketDue(
   { unpaidDueOn, lastPaymentOn }: { unpaidDueOn: string | null; lastPaymentOn: string | null },
 ): { dueOn: string; paidThisMonth: boolean } {
   const thisMonth = `${today.year}-${String(today.month).padStart(2, "0")}`;
+  if (unpaidDueOn) return { dueOn: unpaidDueOn, paidThisMonth: false };
   if (lastPaymentOn?.startsWith(thisMonth)) {
     const next = addMonths(today, 1);
     return {
@@ -50,7 +49,7 @@ export function pocketDue(
     };
   }
   return {
-    dueOn: unpaidDueOn ?? formatIsoDate(nextDueDate(today, dueDay)),
+    dueOn: formatIsoDate(nextDueDate(today, dueDay)),
     paidThisMonth: false,
   };
 }

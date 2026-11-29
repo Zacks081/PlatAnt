@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { CurrentUser } from "@/lib/auth/session";
-import { parseIsoDate, todayInTimeZone } from "@/lib/dates";
+import { formatIsoDate, parseIsoDate, todayInTimeZone } from "@/lib/dates";
 import type { Db } from "@/lib/movements/data";
 import { upcomingPay } from "@/lib/pay-periods/schedule";
 import { quincenaPocketTotals } from "@/lib/pockets/fixed";
@@ -31,13 +31,13 @@ export async function getCurrentPeriod(db: Db) {
 
 export type PayPeriodRow = NonNullable<Awaited<ReturnType<typeof getCurrentPeriod>>>;
 
-async function getSetAsides(db: Db, periodId: string) {
+async function getSetAsides(db: Db, periodId: string, today: string) {
   const { data, error } = await db
     .from("set_asides")
     .select(
-      "id, fixed_expense_id, amount, prior_amount, due_on, paid_movement_id, paid:movements!set_asides_user_id_paid_movement_id_fkey(amount, occurred_on), fixed_expenses(name, amount, categories(icon))",
+      "id, pay_period_id, fixed_expense_id, amount, prior_amount, due_on, paid_movement_id, paid:movements!set_asides_user_id_paid_movement_id_fkey(amount, occurred_on), fixed_expenses(name, amount, categories(icon))",
     )
-    .eq("pay_period_id", periodId)
+    .or(`pay_period_id.eq.${periodId},and(paid_movement_id.is.null,due_on.lt.${today})`)
     .order("due_on")
     .order("created_at");
   if (error) throw new Error(`No se pudieron cargar los apartados: ${error.message}`);
@@ -54,7 +54,7 @@ export async function getPayOverview(db: Db, user: CurrentUser) {
   const today = todayInTimeZone(user.timeZone);
   const period = await getCurrentPeriod(db);
   const [setAsides, pockets] = await Promise.all([
-    period ? getSetAsides(db, period.id) : [],
+    period ? getSetAsides(db, period.id, formatIsoDate(today)) : [],
     getFixedPockets(db),
   ]);
   const expected = period
@@ -68,37 +68,41 @@ export async function getPayOverview(db: Db, user: CurrentUser) {
     setAsides,
     items,
     pocketTotals: quincenaPocketTotals(items),
-    totals: setAsideTotals(setAsides),
+    totals: setAsideTotals(setAsides.filter((row) => row.pay_period_id === period?.id)),
     next: { date: expected, ...nextPayStatus(today, expected) },
   };
 }
 
 /**
- * Los gastos fijos de la quincena, uno por gasto (aunque «mitad y mitad» tenga dos partes):
- * cuándo vence, su valor, cuánto tiene su bolsillo y si ya se pagó.
+ * Una fila por vencimiento, incluida la deuda vencida. Los fondos de cada bolsillo cubren
+ * primero la obligación más antigua.
  */
 function fixedExpenseItems(
   setAsides: readonly SetAsideRow[],
   pockets: Awaited<ReturnType<typeof getFixedPockets>>,
 ) {
-  const byFixed = new Map<string, SetAsideRow[]>();
+  const byDue = new Map<string, SetAsideRow>();
   for (const row of setAsides) {
-    if (!row.fixed_expense_id) continue;
-    byFixed.set(row.fixed_expense_id, [...(byFixed.get(row.fixed_expense_id) ?? []), row]);
+    if (row.fixed_expense_id) byDue.set(`${row.fixed_expense_id}:${row.due_on}`, row);
   }
-  const items = [...byFixed.entries()].map(([fixedExpenseId, rows]) => {
+  const remainingFunds = new Map([...pockets].map(([id, pocket]) => [id, pocket.balance]));
+  const items = [...byDue.values()].map((row) => {
+    const fixedExpenseId = row.fixed_expense_id!;
     const pocket = pockets.get(fixedExpenseId);
-    const paid = rows.every((row) => row.paid) ? rows[0].paid : null;
+    const total = row.fixed_expenses?.amount ?? 0;
+    const available = remainingFunds.get(fixedExpenseId) ?? 0;
+    const balance = row.paid ? 0 : Math.min(total, available);
+    remainingFunds.set(fixedExpenseId, available - balance);
     return {
       fixedExpenseId,
-      name: rows[0].fixed_expenses?.name ?? pocket?.fixed.name ?? "Gasto fijo",
-      icon: rows[0].fixed_expenses?.categories?.icon ?? null,
-      dueOn: rows[0].due_on,
-      total: rows[0].fixed_expenses?.amount ?? 0,
-      balance: pocket?.balance ?? 0,
+      name: row.fixed_expenses?.name ?? pocket?.fixed.name ?? "Gasto fijo",
+      icon: row.fixed_expenses?.categories?.icon ?? null,
+      dueOn: row.due_on,
+      total,
+      balance,
       hasPocket: pocket !== undefined,
-      paidAmount: paid?.amount ?? null,
-      paidOn: paid?.occurred_on ?? null,
+      paidAmount: row.paid?.amount ?? null,
+      paidOn: row.paid?.occurred_on ?? null,
     };
   });
   // Por fecha de vencimiento y, el mismo día, por nombre.

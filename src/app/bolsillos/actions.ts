@@ -8,18 +8,19 @@ import { compareDates, formatIsoDate, todayInTimeZone } from "@/lib/dates";
 import { setFlash } from "@/lib/flash";
 import { firstFieldErrors, readForm, type FormState } from "@/lib/forms";
 import { formatMoney } from "@/lib/money";
+import { POCKET_LABELS } from "@/lib/movements/format";
 import { openApp } from "@/lib/movements/data";
 import { pocketMoneySchema } from "@/lib/movements/validation";
-import { fixedPocketPath, pocketDue } from "@/lib/pockets/fixed";
-import { getFixedPocket } from "@/lib/pockets/fixed-data";
+import { fixedPocketPath } from "@/lib/pockets/fixed";
 
 /**
- * Acciones del bolsillo de un gasto fijo: apartar (de la cuenta al bolsillo), sacar (del
- * bolsillo a la cuenta) y pagar el gasto desde el bolsillo.
+ * Acciones para reservar, liberar o pagar desde la cuenta o el efectivo que respalda el bolsillo.
  */
 
 const SAVE_ERROR = "No pudimos guardar. Intenta de nuevo en un momento.";
 const idSchema = z.uuid();
+const sourceSchema = z.enum(["account", "cash"], "Elige cuenta o efectivo.");
+const fundedAmountSchema = pocketMoneySchema.extend({ source: sourceSchema });
 
 /** Lo que devuelve «Pagar»: además de errores, puede avisar que el bolsillo no alcanza. */
 export type PocketFormState = FormState & {
@@ -31,7 +32,7 @@ function finish(path: string): never {
   redirect(path);
 }
 
-/** Apartar (`into` = true) o sacar plata del bolsillo. */
+/** Reservar plata o liberarla en el mismo medio físico. */
 export async function movePocketMoney(
   fixedExpenseId: string,
   into: boolean,
@@ -39,10 +40,10 @@ export async function movePocketMoney(
   formData: FormData,
 ): Promise<PocketFormState> {
   const { user, db } = await openApp();
-  const values = readForm(formData, ["amount", "date"]);
-  const parsed = pocketMoneySchema.safeParse(values);
+  const values = readForm(formData, ["amount", "date", "source"]);
+  const parsed = fundedAmountSchema.safeParse(values);
   if (!parsed.success) return { errors: firstFieldErrors(parsed.error), values };
-  const { amount, date } = parsed.data;
+  const { amount, date, source } = parsed.data;
   if (compareDates(date, todayInTimeZone(user.timeZone)) > 0) {
     return { errors: { date: "La fecha no puede ser después de hoy." }, values };
   }
@@ -53,31 +54,41 @@ export async function movePocketMoney(
     p_amount: amount,
     p_occurred_on: formatIsoDate(date),
     p_into_pocket: into,
+    p_source: source,
   });
   if (error?.code === "PA402") {
-    return { errors: { amount: "El bolsillo no tiene tanto." }, values };
+    return {
+      errors: {
+        amount: into
+          ? "No hay tanto disponible en ese origen."
+          : "No hay tanto apartado en ese origen.",
+      },
+      values,
+    };
   }
   if (error) return { message: SAVE_ERROR, values };
 
   const money = formatMoney(amount, { currency: user.currency });
-  await setFlash(into ? `Apartaste ${money}` : `Sacaste ${money} a la cuenta`);
+  await setFlash(
+    into ? `Apartaste ${money}` : `Liberaste ${money} en ${POCKET_LABELS[source].toLowerCase()}`,
+  );
   finish(fixedPocketPath(id));
 }
 
 /**
- * Pagar el gasto desde su bolsillo. Si no alcanza, pregunta si lo que falta sale de la
- * cuenta; con la respuesta («cover»), paga.
+ * Pagar un vencimiento desde su bolsillo y completar desde el medio elegido si hace falta.
  */
 export async function payFromPocket(
   fixedExpenseId: string,
+  dueOn: string,
   _previous: PocketFormState,
   formData: FormData,
 ): Promise<PocketFormState> {
   const { user, db } = await openApp();
-  const values = readForm(formData, ["amount", "date", "cover"]);
-  const parsed = pocketMoneySchema.safeParse(values);
+  const values = readForm(formData, ["amount", "date", "cover", "source"]);
+  const parsed = fundedAmountSchema.safeParse(values);
   if (!parsed.success) return { errors: firstFieldErrors(parsed.error), values };
-  const { amount, date } = parsed.data;
+  const { amount, date, source } = parsed.data;
   if (compareDates(date, todayInTimeZone(user.timeZone)) > 0) {
     return { errors: { date: "La fecha no puede ser después de hoy." }, values };
   }
@@ -85,35 +96,28 @@ export async function payFromPocket(
   const id = idSchema.parse(fixedExpenseId);
   const money = (value: number) => formatMoney(value, { currency: user.currency });
 
-  // Un pago por mes: si ya se pagó este mes, no se paga otra vez.
-  const pocket = await getFixedPocket(db, id);
-  const lastPayment = pocket?.movements.find((movement) => movement.kind === "expense");
-  if (
-    pocket &&
-    pocketDue(todayInTimeZone(user.timeZone), pocket.fixed.due_day, {
-      unpaidDueOn: pocket.nextDueOn,
-      lastPaymentOn: lastPayment?.occurred_on ?? null,
-    }).paidThisMonth
-  ) {
-    return { message: `Ya pagaste ${pocket.fixed.name} este mes.`, values };
-  }
-
   const { error } = await db.rpc("pay_fixed_expense", {
     p_fixed_expense: id,
     p_amount: amount,
     p_occurred_on: formatIsoDate(date),
-    p_cover_from_account: values.cover === "yes",
+    p_cover_from_account: values.cover === source,
+    p_due_on: dueOn,
+    p_source: source,
   });
   if (error?.code === "PA402") {
     const missing = Number(error.details);
+    const sourceLabel = source === "account" ? "la cuenta" : "el efectivo";
     return {
       values: { ...values, cover: "" },
       shortfall: {
-        message: `El bolsillo tiene ${money(Math.max(0, amount - missing))} y el pago es de ${money(amount)}. ¿Sacas los ${money(missing)} que faltan de la cuenta?`,
-        label: "Sí, sacar de la cuenta",
+        message: `Tienes ${money(Math.max(0, amount - missing))} apartados en ${sourceLabel}. ¿Completas los ${money(missing)} que faltan desde ahí?`,
+        label: "Sí, completar el pago",
       },
     };
   }
+  if (error?.code === "PA409") return { message: "Ese vencimiento ya está pagado.", values };
+  if (error?.code === "PA422")
+    return { message: "No hay fondos suficientes en el medio elegido.", values };
   if (error) return { message: SAVE_ERROR, values };
 
   const { data: fixed } = await db.from("fixed_expenses").select("name").eq("id", id).maybeSingle();

@@ -2,10 +2,16 @@
 
 import { useActionState, useState } from "react";
 
-import { DateRow, FieldCard, HeroMoney } from "@/components/forms/fields";
+import { DateRow, FieldCard, HeroMoney, SelectRow } from "@/components/forms/fields";
 import { Button } from "@/components/ui/button";
 import type { PocketFormState } from "@/app/bolsillos/actions";
 import type { CalendarDate } from "@/lib/dates";
+import type { CashPocket } from "@/lib/pockets/pockets";
+
+const SOURCES = [
+  { value: "account", label: "Cuenta" },
+  { value: "cash", label: "Efectivo" },
+];
 
 type Action = (previous: PocketFormState, formData: FormData) => Promise<PocketFormState>;
 
@@ -16,6 +22,7 @@ type CommonProps = {
   initial: { amount?: number; date: string };
   /** El nombre del bolsillo (el del gasto fijo). */
   pocketName: string;
+  source: CashPocket;
 };
 
 function StaticRow({ label, value }: { label: string; value: string }) {
@@ -27,13 +34,14 @@ function StaticRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** Apartar (de la cuenta al bolsillo) o sacar (del bolsillo a la cuenta). */
+/** Reservar o liberar plata en su medio físico. */
 export function PocketMoveForm({
   action,
   today,
   minDate,
   initial,
   pocketName,
+  source,
   into,
 }: CommonProps & { into: boolean }) {
   const [state, formAction, isPending] = useActionState(action, {});
@@ -58,8 +66,14 @@ export function PocketMoveForm({
         />
       </div>
       <FieldCard>
-        <StaticRow label="Sale de" value={into ? "Cuenta" : pocket} />
-        <StaticRow label="Entra a" value={into ? pocket : "Cuenta"} />
+        <StaticRow label="Bolsillo" value={pocket} />
+        <SelectRow
+          name="source"
+          label={into ? "Apartar de" : "Liberar en"}
+          options={SOURCES}
+          defaultValue={value("source", source)}
+          error={errors.source}
+        />
         <DateRow
           name="date"
           label="Fecha"
@@ -70,9 +84,7 @@ export function PocketMoveForm({
         />
       </FieldCard>
       <p className="px-1 text-[13px] text-muted-foreground">
-        {into
-          ? "Pasa de tu cuenta al bolsillo. Haz lo mismo en tu banco para que cuadre."
-          : "Vuelve del bolsillo a tu cuenta. Haz lo mismo en tu banco para que cuadre."}
+        La plata sigue en tu cuenta o en efectivo. Aquí solo cambia cuánto tienes apartado.
       </p>
 
       <div className="mt-auto flex flex-col gap-3 pt-4">
@@ -89,8 +101,7 @@ export function PocketMoveForm({
 
 /**
  * Pagar el gasto desde su bolsillo. El valor viene lleno con el del gasto fijo y se puede
- * cambiar (los servicios cambian cada mes). Si el bolsillo no alcanza, pregunta si lo que
- * falta sale de la cuenta.
+ * cambiar. Si la reserva en el medio elegido no alcanza, pregunta si quieres completarla.
  */
 export function PocketPayForm({
   action,
@@ -98,8 +109,10 @@ export function PocketPayForm({
   minDate,
   initial,
   pocketName,
+  source,
+  dueLabel,
   recordedAs,
-}: CommonProps & { recordedAs: string }) {
+}: CommonProps & { dueLabel: string; recordedAs: string }) {
   const [state, formAction, isPending] = useActionState(action, {});
   const value = (name: string, saved: string | number | undefined = "") =>
     state.values?.[name] ?? String(saved);
@@ -122,7 +135,15 @@ export function PocketPayForm({
         />
       </div>
       <FieldCard>
-        <StaticRow label="Sale de" value={`Bolsillo ${pocketName}`} />
+        <StaticRow label="Bolsillo" value={pocketName} />
+        <StaticRow label="Vencimiento" value={dueLabel} />
+        <SelectRow
+          name="source"
+          label="Pagaste con"
+          options={SOURCES}
+          defaultValue={value("source", source)}
+          error={errors.source}
+        />
         <DateRow
           name="date"
           label="Fecha"
@@ -150,7 +171,7 @@ export function PocketPayForm({
             <Button
               type="submit"
               name="cover"
-              value="yes"
+              value={value("source", source)}
               size="lg"
               disabled={isPending}
               className="w-full"

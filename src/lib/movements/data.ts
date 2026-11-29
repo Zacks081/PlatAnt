@@ -25,6 +25,11 @@ export async function openApp(): Promise<{ user: CurrentUser; db: Db }> {
   return { user, db: await createClient() };
 }
 
+/** Cuánto tiene el medio físico, incluida la plata que respalda bolsillos virtuales. */
+export async function getReconciliationBalance(db: Db, kind: "account" | "cash") {
+  return Number(check(await db.rpc("reconciliation_balance", { p_kind: kind })));
+}
+
 /** Saldo de cada bolsillo, calculado por la base de datos sumando movimientos. */
 export async function getBalances(db: Db) {
   const rows = check(await db.rpc("pocket_balances"));

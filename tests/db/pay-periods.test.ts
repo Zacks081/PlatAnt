@@ -649,3 +649,178 @@ describe("cada usuario, lo suyo", () => {
     }
   });
 });
+
+describe("saldo físico y reservas respaldadas", () => {
+  it("cuadrar el banco con un bolsillo virtual no crea un ingreso", async () => {
+    const id = await fixed("Servicios", 80_000, 20, "first");
+    ok(await pay("2026-09", 1, "2026-09-15", "2026-09-30", { amount: 500_000 }));
+
+    expect(await account()).toBe(920_000);
+    expect(await pocket(id)).toBe(80_000);
+    const expected = ok(await ana.client.rpc("reconciliation_balance", { p_kind: "account" }));
+    expect(Number(expected)).toBe(1_000_000);
+    const difference = ok(
+      await ana.client.rpc("reconcile_pocket", {
+        p_kind: "account",
+        p_expected: expected,
+        p_actual: 1_000_000,
+      }),
+    );
+    expect(difference).toBe(0);
+    const adjustments = ok(
+      await ana.client.from("movements").select("id").eq("origin", "reconciliation"),
+    );
+    expect(adjustments).toHaveLength(0);
+  });
+
+  it("el sueldo en efectivo financia solo lo que alcanza y el plan conserva el faltante", async () => {
+    const id = await fixed("Servicios", 80_000, 30, "half", { user: beto });
+    const periodId = ok(
+      await beto.client.rpc("open_pay_period", {
+        p_amount: 50_000,
+        p_received_on: "2026-09-30",
+        p_pay_month: "2026-09-01",
+        p_pay_slot: 1,
+        p_expected_end_on: "2026-10-30",
+        p_pocket_kind: "cash",
+      }),
+    );
+
+    expect(await account(beto)).toBe(0);
+    expect(await pocket(id, beto)).toBe(50_000);
+    expect(await setAsides(periodId, beto)).toEqual([["Servicios", "2026-09-30", 80_000]]);
+    expect(ok(await beto.client.rpc("reconciliation_balance", { p_kind: "cash" }))).toBe(50_000);
+    expect(
+      (
+        await beto.client.rpc("pay_fixed_expense", {
+          p_fixed_expense: id,
+          p_amount: 80_000,
+          p_occurred_on: "2026-09-30",
+          p_due_on: "2026-09-30",
+          p_source: "cash",
+          p_cover_from_account: true,
+        })
+      ).error?.code,
+    ).toBe("PA422");
+
+    expect(await pocket(id, beto)).toBe(50_000);
+    const movement = ok(
+      await beto.client.rpc("pay_fixed_expense", {
+        p_fixed_expense: id,
+        p_amount: 45_000,
+        p_occurred_on: "2026-09-30",
+        p_due_on: "2026-09-30",
+        p_source: "cash",
+      }),
+    );
+    expect(await pocket(id, beto)).toBe(5_000);
+    expect(ok(await beto.client.rpc("reconciliation_balance", { p_kind: "cash" }))).toBe(5_000);
+    ok(await beto.client.from("movements").delete().eq("id", movement).select("id"));
+    expect(await pocket(id, beto)).toBe(50_000);
+  });
+
+  it("la reserva de antes ya incluida en el saldo se transfiere sin aumentar la plata", async () => {
+    const id = await fixed("Servicios", 120_000, 30, "half");
+    ok(
+      await ana.client.rpc("open_pay_period", {
+        p_amount: 300_000,
+        p_received_on: "2026-11-18",
+        p_pay_month: "2026-11-01",
+        p_pay_slot: 2,
+        p_expected_end_on: "2026-12-15",
+        p_prior_covered: true,
+        p_prior_in_balance: true,
+        p_prior_source: "account",
+      }),
+    );
+    expect(await pocket(id)).toBe(120_000);
+    expect(await account()).toBe(680_000);
+    expect(ok(await ana.client.rpc("reconciliation_balance", { p_kind: "account" }))).toBe(800_000);
+  });
+
+  it("corregir el medio del sueldo mueve solo la reserva automática disponible", async () => {
+    const id = await fixed("Servicios", 80_000, 20, "first");
+    const periodId = ok(await pay("2026-09", 1, "2026-09-15", "2026-09-30"));
+    ok(
+      await ana.client.rpc("update_pay_period", {
+        p_id: periodId,
+        p_amount: 60_000,
+        p_received_on: "2026-09-15",
+        p_pocket_kind: "cash",
+      }),
+    );
+    expect(await account()).toBe(500_000);
+    expect(await pocket(id)).toBe(60_000);
+    expect(ok(await ana.client.rpc("reconciliation_balance", { p_kind: "cash" }))).toBe(60_000);
+  });
+
+  it("retirar una reserva la devuelve al medio original y conserva el saldo real", async () => {
+    const id = await fixed("Servicios", 80_000, 30, "first", { user: beto });
+    ok(
+      await beto.client.rpc("open_pay_period", {
+        p_amount: 100_000,
+        p_received_on: "2026-09-30",
+        p_pay_month: "2026-09-01",
+        p_pay_slot: 1,
+        p_expected_end_on: "2026-10-30",
+        p_pocket_kind: "cash",
+      }),
+    );
+    const release = {
+      p_fixed_expense: id,
+      p_amount: 20_000,
+      p_occurred_on: "2026-10-01",
+      p_into_pocket: false,
+    };
+    expect(
+      (await beto.client.rpc("move_fixed_pocket", { ...release, p_source: "account" })).error?.code,
+    ).toBe("PA402");
+    ok(await beto.client.rpc("move_fixed_pocket", { ...release, p_source: "cash" }));
+    expect(await pocket(id, beto)).toBe(60_000);
+    expect(ok(await beto.client.rpc("reconciliation_balance", { p_kind: "cash" }))).toBe(100_000);
+  });
+
+  it("dos envíos del mismo sueldo abren una sola quincena", async () => {
+    const results = await Promise.all([
+      pay("2026-09", 1, "2026-09-15", "2026-09-30"),
+      pay("2026-09", 1, "2026-09-15", "2026-09-30"),
+    ]);
+    expect(results.map((result) => result.error?.code ?? "guardado").sort()).toEqual([
+      "PA409",
+      "guardado",
+    ]);
+    expect(await account()).toBe(1_700_000);
+  });
+
+  it("dos envíos pagan una vez el mismo vencimiento y dejan separado el otro", async () => {
+    const id = await fixed("Servicios", 80_000, 20, "first");
+    ok(await pay("2026-09", 1, "2026-09-15", "2026-09-30"));
+    ok(await pay("2026-10", 1, "2026-10-15", "2026-10-30"));
+    const request = { p_fixed_expense: id, p_amount: 80_000, p_occurred_on: "2026-10-21" };
+    const results = await Promise.all([
+      ana.client.rpc("pay_fixed_expense", { ...request, p_due_on: "2026-09-20" }),
+      ana.client.rpc("pay_fixed_expense", { ...request, p_due_on: "2026-09-20" }),
+    ]);
+    expect(results.map((result) => result.error?.code ?? "guardado").sort()).toEqual([
+      "PA409",
+      "guardado",
+    ]);
+
+    const getDuePayments = async () =>
+      ok(
+        await ana.client
+          .from("set_asides")
+          .select("due_on, paid_movement_id")
+          .eq("fixed_expense_id", id)
+          .order("due_on"),
+      );
+    expect((await ana.client.rpc("pay_fixed_expense", request)).error?.code).toBe("PA409");
+    const pending = await getDuePayments();
+    expect(pending.map((row) => [row.due_on, Boolean(row.paid_movement_id)])).toEqual([
+      ["2026-09-20", true],
+      ["2026-10-20", false],
+    ]);
+    ok(await ana.client.rpc("pay_fixed_expense", { ...request, p_due_on: "2026-10-20" }));
+    expect((await getDuePayments()).every((row) => row.paid_movement_id)).toBe(true);
+  });
+});

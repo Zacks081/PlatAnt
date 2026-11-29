@@ -61,8 +61,9 @@ export async function getFixedPocket(db: Db, fixedExpenseId: string) {
   if (error) throw new Error(`No se pudo cargar el bolsillo: ${error.message}`);
   if (!row?.fixed_expenses) return null;
 
-  const [balance, nextDue, movements] = await Promise.all([
-    db.rpc("pocket_balance", { p_pocket: row.id }),
+  const [account, cash, nextDue, movements] = await Promise.all([
+    db.rpc("fixed_pocket_funds", { p_pocket: row.id, p_kind: "account" }),
+    db.rpc("fixed_pocket_funds", { p_pocket: row.id, p_kind: "cash" }),
     db
       .from("set_asides")
       .select("due_on")
@@ -74,7 +75,7 @@ export async function getFixedPocket(db: Db, fixedExpenseId: string) {
     db
       .from("movements")
       .select(
-        "id, kind, origin, amount, occurred_on, description, pocket_id, to_pocket_id, pay_periods!movements_pay_period_fkey(pay_month, pay_slot)",
+        "id, kind, origin, amount, occurred_on, description, pocket_id, to_pocket_id, fixed_due_on, pay_periods!movements_pay_period_fkey(pay_month, pay_slot)",
       )
       .or(`pocket_id.eq.${row.id},to_pocket_id.eq.${row.id}`)
       .order("occurred_on", { ascending: false })
@@ -82,10 +83,13 @@ export async function getFixedPocket(db: Db, fixedExpenseId: string) {
       .limit(50),
   ]);
 
+  const funds = { account: Number(check(account)), cash: Number(check(cash)) };
+  if (nextDue.error) throw new Error("No se pudo cargar el próximo vencimiento.");
   return {
     pocketId: row.id,
     fixed: row.fixed_expenses,
-    balance: Number(check(balance)),
+    balance: funds.account + funds.cash,
+    funds,
     nextDueOn: nextDue.data?.due_on ?? null,
     movements: check(movements),
   };

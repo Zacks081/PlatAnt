@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { compareDates, formatIsoDate, parseIsoDate, todayInTimeZone } from "@/lib/dates";
+import { addDays, compareDates, formatIsoDate, parseIsoDate, todayInTimeZone } from "@/lib/dates";
 import { setFlash } from "@/lib/flash";
 import { firstFieldErrors, readForm, type FormState } from "@/lib/forms";
 import { formatMoney } from "@/lib/money";
@@ -20,7 +20,7 @@ import {
   payMonthIso,
   payOptions,
 } from "@/lib/pay-periods/schedule";
-import { nextPayStatus, payName, PERIOD_WORDS, QUINCENA_PATH } from "@/lib/pay-periods/summary";
+import { payName, PAY_WINDOW_DAYS, PERIOD_WORDS, QUINCENA_PATH } from "@/lib/pay-periods/summary";
 
 /**
  * Acciones de la quincena: «Me pagaron» y corregir o borrar ese pago.
@@ -51,7 +51,15 @@ export async function registerPay(
   formData: FormData,
 ): Promise<PayFormState> {
   const { user, db } = await openApp();
-  const values = readForm(formData, ["amount", "date", "pocket", "instance", "confirm", "prior"]);
+  const values = readForm(formData, [
+    "amount",
+    "date",
+    "pocket",
+    "instance",
+    "confirm",
+    "prior",
+    "priorSource",
+  ]);
 
   const parsed = paySchema.safeParse(values);
   if (!parsed.success) return { errors: firstFieldErrors(parsed.error), values };
@@ -62,14 +70,6 @@ export async function registerPay(
   }
 
   const last = await getCurrentPeriod(db);
-  // El siguiente pago se registra solo cuando ya está cerca (lo mismo que muestra la pantalla).
-  const status = last ? nextPayStatus(today, parseIsoDate(last.expected_end_on)!) : null;
-  if (last && status && !status.open) {
-    return {
-      message: `Todavía no: te pagan ${onDayLabel(last.expected_end_on, today)}. Podrás registrarlo desde ${onDayLabel(formatIsoDate(status.opensOn), today)}.`,
-      values,
-    };
-  }
   if (last && compareDates(date, parseIsoDate(last.started_on)!) < 0) {
     return {
       errors: {
@@ -94,13 +94,17 @@ export async function registerPay(
   // antes de abrir otra quincena, se pregunta.
   const key = String(instanceKey(instance));
   const { duplicateOf } = matchPay(date, lastInstance, user.payDays);
-  if (duplicateOf && last && values.confirm !== key) {
+  const early =
+    last && compareDates(date, addDays(parseIsoDate(last.expected_end_on)!, -PAY_WINDOW_DAYS)) < 0;
+  if (last && (duplicateOf || early) && values.confirm !== key) {
     const proposed = payName(instance, user.payDays);
     return {
       values: { ...values, confirm: "" },
       confirm: {
         key,
-        message: `Ya registraste ${payName(duplicateOf, user.payDays)}, que llegó ${onDayLabel(last.started_on, today)}. ¿Este pago es ${proposed}?`,
+        message: duplicateOf
+          ? `Ya registraste ${payName(duplicateOf, user.payDays)}, que llegó ${onDayLabel(last.started_on, today)}. ¿Este pago es ${proposed}?`
+          : `Este pago llegó antes de lo esperado. ¿Confirmas que es ${proposed}?`,
         label: `Sí, es ${proposed}`,
       },
     };
@@ -115,8 +119,10 @@ export async function registerPay(
     p_pocket_kind: pocket,
     // En el primer pago, si no se ha respondido, la base de datos avisa (PA428) cuánto les
     // tocaba a pagos anteriores y aquí se pregunta.
-    p_prior_covered: values.prior === "yes",
-    p_ask_prior: values.prior !== "yes" && values.prior !== "no",
+    p_prior_covered: ["included", "separate"].includes(values.prior),
+    p_ask_prior: !["included", "separate", "no"].includes(values.prior),
+    p_prior_source: values.priorSource === "cash" ? "cash" : "account",
+    p_prior_in_balance: values.prior === "included",
   });
   const money = (value: number) => formatMoney(value, { currency: user.currency });
   if (error?.code === "PA428") {
@@ -136,7 +142,8 @@ export async function registerPay(
     .from("movements")
     .select("amount")
     .eq("pay_period_id", periodId)
-    .eq("origin", "set_aside");
+    .eq("origin", "set_aside")
+    .eq("fixed_prior", false);
   const count = rows?.length ?? 0;
   const total = (rows ?? []).reduce((sum, row) => sum + row.amount, 0);
   await setFlash(
@@ -163,13 +170,24 @@ export async function updatePay(
     return { errors: { date: "La fecha no puede ser después de hoy." }, values };
   }
 
+  const last = await getCurrentPeriod(db);
+  if (last?.id !== periodId) return { message: "Solo puedes corregir tu último pago.", values };
   const { error } = await db.rpc("update_pay_period", {
     p_id: idSchema.parse(periodId),
     p_amount: parsed.data.amount,
     p_received_on: formatIsoDate(parsed.data.date),
     p_pocket_kind: parsed.data.pocket,
+    p_expected_end_on: formatIsoDate(
+      expectedEnd(instanceFromRow(last), parsed.data.date, user.payDays),
+    ),
   });
   if (error?.code === "PA409") return { message: "Solo puedes corregir tu último pago.", values };
+  if (error?.code === "PA423") {
+    return {
+      message: "Primero revierte los movimientos que usaron los apartados de ese pago.",
+      values,
+    };
+  }
   if (error?.code === "23514") {
     return {
       errors: { date: "Esa fecha no sirve: va antes de tu pago anterior o del siguiente." },
@@ -189,7 +207,9 @@ export async function deletePay(periodId: string, back: string): Promise<void> {
   const { db } = await openApp();
   const { error } = await db.rpc("delete_pay_period", { p_id: idSchema.parse(periodId) });
   if (error?.code === "PA423") {
-    await setFlash("No se puede borrar: ya marcaste pagos con esta plata. Bórralos primero.");
+    await setFlash(
+      "Primero revierte los pagos o retiros que usaron los apartados de esa quincena.",
+    );
     finish(safeReturnPath(back));
   }
   await setFlash(error ? "No pudimos borrar el pago." : "Pago borrado");
