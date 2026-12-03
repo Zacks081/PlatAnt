@@ -52,7 +52,7 @@ export type SetAsideRow = Awaited<ReturnType<typeof getSetAsides>>[number];
  */
 export async function getPayOverview(db: Db, user: CurrentUser) {
   const today = todayInTimeZone(user.timeZone);
-  const period = await getCurrentPeriod(db);
+  const [period, previousPeriod] = await getRecentPeriods(db, 2);
   const [setAsides, pockets] = await Promise.all([
     period ? getSetAsides(db, period.id, formatIsoDate(today)) : [],
     getFixedPockets(db),
@@ -64,7 +64,8 @@ export async function getPayOverview(db: Db, user: CurrentUser) {
   const items = fixedExpenseItems(setAsides, pockets);
   return {
     today,
-    period,
+    period: period ?? null,
+    previousPeriod: previousPeriod ?? null,
     setAsides,
     items,
     pocketTotals: quincenaPocketTotals(items),
@@ -110,3 +111,26 @@ function fixedExpenseItems(
 }
 
 export type FixedExpenseItem = ReturnType<typeof fixedExpenseItems>[number];
+
+/** Navega los cierres por orden de nómina, incluso si dos pagos llegaron el mismo día. */
+export async function getPreviousPeriod(db: Db, periodId: string) {
+  const { data: current, error: currentError } = await db
+    .from("pay_periods")
+    .select("pay_month, pay_slot")
+    .eq("id", periodId)
+    .maybeSingle();
+  if (currentError) throw new Error("No se pudo cargar el período.");
+  if (!current) return null;
+  const { data, error } = await db
+    .from("pay_periods")
+    .select("id")
+    .or(
+      `pay_month.lt.${current.pay_month},and(pay_month.eq.${current.pay_month},pay_slot.lt.${current.pay_slot})`,
+    )
+    .order("pay_month", { ascending: false })
+    .order("pay_slot", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error("No se pudo cargar el cierre anterior.");
+  return data;
+}

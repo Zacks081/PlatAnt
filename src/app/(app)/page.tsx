@@ -3,6 +3,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { MovementList } from "@/components/movements/movement-list";
+import {
+  AvailableToday,
+  BudgetPreview,
+  SPENDING_STATE,
+} from "@/components/pay-periods/spending-cards";
 import { Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { Wordmark } from "@/components/wordmark";
 import { buttonVariants } from "@/components/ui/button";
@@ -12,6 +17,7 @@ import { onDayLabel } from "@/lib/movements/format";
 import { getBalances, getMovements, openApp } from "@/lib/movements/data";
 import { SETTINGS_PATH } from "@/lib/onboarding/steps";
 import { getPayOverview } from "@/lib/pay-periods/data";
+import { getPeriodSpending } from "@/lib/pay-periods/spending-data";
 import {
   inDaysLabel,
   paidCountLabel,
@@ -21,10 +27,6 @@ import {
 import { POCKET_NOUNS, POCKET_PATHS } from "@/lib/pockets/pockets";
 import { cn } from "@/lib/utils";
 
-/**
- * Inicio. Por ahora: lo que tienes (la cifra principal), la quincena y los últimos movimientos.
- * «Hoy puedes gastar» llega con la issue 7.
- */
 export default function HomePage() {
   return (
     <Suspense fallback={<ScreenFallback />}>
@@ -40,6 +42,12 @@ async function Home() {
     getMovements(db, undefined, 5),
     getPayOverview(db, user),
   ]);
+  const beforeFirstPay = !pay.period;
+  const spending = pay.period
+    ? await getPeriodSpending(db, pay.period.id, formatIsoDate(pay.today))
+    : null;
+  const balance = beforeFirstPay ? balances.account + balances.cash : spending?.available;
+  const visual = spending ? SPENDING_STATE[spending.status] : null;
   const money = (amount: number) => formatMoney(amount, { currency: user.currency });
   const pockets = [
     { kind: "account", label: "Cuenta", amount: balances.account },
@@ -47,10 +55,9 @@ async function Home() {
   ] as const;
   // Un bolsillo puede quedar en negativo: se avisa, pero no se bloquea.
   const negative = pockets.filter((pocket) => pocket.amount < 0);
-  // Cuenta, efectivo y la plata de los bolsillos de los gastos fijos, que se ven en la quincena.
   const tiles = [
     ...pockets.map((pocket) => ({ ...pocket, href: POCKET_PATHS[pocket.kind] })),
-    { kind: "pockets", label: "Bolsillos", amount: balances.pockets, href: QUINCENA_PATH },
+    { kind: "pockets", label: "Bolsillos", amount: null, href: QUINCENA_PATH },
   ];
 
   return (
@@ -66,36 +73,68 @@ async function Home() {
         </Link>
       </header>
 
-      <section className="flex flex-col gap-1 rounded-[28px] bg-card p-5">
-        <p className="text-muted-foreground">Hola, {user.name}. Tienes</p>
-        <p className="font-display text-[clamp(40px,13vw,52px)] leading-[1.05] font-bold tracking-[-0.03em] tabular-nums">
-          {money(balances.total)}
+      <section
+        className={cn(
+          "flex flex-col gap-1 rounded-[28px] border p-5",
+          visual?.style ?? "border-transparent bg-card",
+        )}
+      >
+        <p className="text-muted-foreground">
+          {beforeFirstPay ? "Saldo en cuenta y efectivo" : "Lo que tienes para usar"}
         </p>
-        {/* Cuenta y efectivo lado a lado; los bolsillos debajo, a lo ancho, para que las cifras
-            quepan completas en un celular angosto. */}
-        <ul className="mt-3.5 grid grid-cols-2 gap-2.5 border-t border-border pt-3.5">
+        <p className="break-words font-display text-[clamp(36px,12vw,52px)] leading-[1.05] font-bold tracking-[-0.03em] tabular-nums">
+          {balance === undefined ? "—" : money(balance)}
+        </p>
+        {visual ? (
+          <p className="mt-1 text-sm text-muted-foreground">
+            <strong className={visual.color}>{visual.title}.</strong>{" "}
+            {spending?.status === "bad"
+              ? "Tus compromisos superan la plata que tienes."
+              : spending?.available === 0
+                ? "Ya se acabó el libre de esta quincena."
+                : spending?.status === "regular"
+                  ? "Vas gastando más rápido de lo previsto."
+                  : "Tu gasto va al ritmo de la quincena."}
+          </p>
+        ) : (
+          <p className="mt-1 text-sm text-muted-foreground">
+            {pay.period
+              ? "El cálculo de la quincena estará disponible al actualizar la base."
+              : "Al registrar tu primer pago, verás el disponible de la quincena."}
+          </p>
+        )}
+        <ul
+          className={cn(
+            "mt-3.5 grid gap-1.5 border-t border-border pt-2.5",
+            beforeFirstPay ? "grid-cols-2" : "grid-cols-3",
+          )}
+        >
           {tiles.map((pocket) => (
             <li
               key={pocket.kind}
-              className={cn("min-w-0", pocket.kind === "pockets" && "col-span-2")}
+              className={cn("min-w-0", beforeFirstPay && pocket.amount === null && "col-span-2")}
             >
-              {/* Cada bolsillo abre su pantalla, con su saldo, sus movimientos y el cuadre. */}
               <Link
                 href={pocket.href}
-                className="flex min-w-0 flex-col gap-0.5 rounded-[12px] border border-border px-3 py-2.5 outline-none hover:bg-secondary/60 focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-secondary"
+                className={cn(
+                  "flex min-h-11 items-center justify-center rounded-lg text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-secondary",
+                  beforeFirstPay && pocket.amount !== null && "flex-col",
+                )}
               >
-                <span className="flex items-center gap-0.5 text-[13px] text-muted-foreground">
+                <span className="flex items-center">
                   {pocket.label}
-                  <ChevronRight aria-hidden="true" className="size-3.5" />
+                  <ChevronRight aria-hidden="true" className="size-3.5 text-muted-foreground" />
                 </span>
-                <span
-                  className={cn(
-                    "font-display text-xl font-bold tabular-nums",
-                    pocket.amount < 0 && "text-gasto",
-                  )}
-                >
-                  {money(pocket.amount)}
-                </span>
+                {beforeFirstPay && pocket.amount !== null && (
+                  <span
+                    className={cn(
+                      "max-w-full break-words font-display text-lg font-bold tabular-nums",
+                      pocket.amount < 0 && "text-gasto",
+                    )}
+                  >
+                    {money(pocket.amount)}
+                  </span>
+                )}
               </Link>
             </li>
           ))}
@@ -111,6 +150,9 @@ async function Home() {
           </p>
         )}
       </section>
+
+      {spending && <AvailableToday spending={spending} money={money} />}
+      {spending && <BudgetPreview spending={spending} money={money} />}
 
       <PayPeriodCards overview={pay} money={money} title={PERIOD_WORDS[user.payFrequency].title} />
 

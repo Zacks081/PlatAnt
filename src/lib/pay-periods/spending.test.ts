@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+
+import { periodSpending, type SpendingInputs } from "@/lib/pay-periods/spending";
+
+function summary(changes: Partial<SpendingInputs> = {}) {
+  return periodSpending({
+    startsOn: "2026-10-15",
+    expectedEndOn: "2026-10-30",
+    asOf: "2026-10-15",
+    nextStart: null,
+    received: 900,
+    liquid: 900,
+    protected: 240,
+    missing: 0,
+    fixedPaid: 0,
+    reconciled: 0,
+    categories: [],
+    ...changes,
+  });
+}
+
+const outings = { category_id: null, name: "Salidas", icon: null, planned: 180, spent: 0 };
+
+describe("disponible y topes", () => {
+  it("asignar todo deja cero sin asignar y conserva el disponible", () => {
+    const result = summary({ categories: [outings, { ...outings, name: "Otros", planned: 480 }] });
+    expect(result.available).toBe(660);
+    expect(result.unassigned).toBe(0);
+    expect(result.daily).toBe(44);
+  });
+
+  it("pagar desde una reserva ya cubierta conserva el disponible", () => {
+    expect(summary().available).toBe(660);
+    expect(summary({ liquid: 660, protected: 0, fixedPaid: 240 }).available).toBe(660);
+  });
+
+  it("una reserva parcial y el faltante se descuentan una vez", () => {
+    expect(summary({ protected: 100, missing: 140 }).available).toBe(660);
+  });
+
+  it("un exceso de categoría no se disfraza de dinero sin asignar", () => {
+    const result = summary({ liquid: 680, categories: [{ ...outings, spent: 220 }] });
+    expect(result.available).toBe(440);
+    expect(result.categories[0].remainder).toBe(-40);
+    expect(result.spent).toBe(220);
+    expect(result.status).toBe("regular");
+  });
+
+  it("el último día, el atraso y los déficits tienen resultados explícitos", () => {
+    expect(summary({ asOf: "2026-10-30" }).daily).toBe(660);
+    const late = summary({ asOf: "2026-10-31" });
+    expect(late.daily).toBeNull();
+    expect(late.overdue).toBe(true);
+    const deficit = summary({ liquid: 100 });
+    expect(deficit.available).toBe(-140);
+    expect(deficit.daily).toBe(0);
+    expect(deficit.status).toBe("bad");
+  });
+});
