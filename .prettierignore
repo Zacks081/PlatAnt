@@ -20,3 +20,7 @@ AGENTS.md
 src/lib/supabase/database.types.ts
 supabase/.temp
 docs/plans
+
+# Notas privadas de cada quien: no se suben
+*.local/
+*.local.md

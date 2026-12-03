@@ -87,13 +87,6 @@ export function dayMonthLabel(
   );
 }
 
-/** «1 de 3 pagos hechos», «Sin pagos esta vez». */
-export function paidCountLabel(paidCount: number, count: number): string {
-  if (count === 0) return "Sin pagos apartados";
-  if (paidCount === count) return count === 1 ? "Ya está pagado" : "Ya están todos pagados";
-  return `${paidCount} de ${count} ${count === 1 ? "pago hecho" : "pagos hechos"}`;
-}
-
 /**
  * Cómo se llama un pago del calendario, en minúscula y con su artículo: «la segunda quincena
  * de noviembre», o con pago mensual, «el pago de noviembre». Se nombra por la quincena y no

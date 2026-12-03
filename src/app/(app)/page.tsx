@@ -3,30 +3,32 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { MovementList } from "@/components/movements/movement-list";
-import {
-  AvailableToday,
-  BudgetPreview,
-  SPENDING_STATE,
-} from "@/components/pay-periods/spending-cards";
+import { AvailableToday, SPENDING_STATE } from "@/components/pay-periods/spending-cards";
 import { Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { Wordmark } from "@/components/wordmark";
 import { buttonVariants } from "@/components/ui/button";
-import { formatIsoDate, todayInTimeZone } from "@/lib/dates";
+import {
+  compareDates,
+  formatIsoDate,
+  parseIsoDate,
+  todayInTimeZone,
+  type CalendarDate,
+} from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { onDayLabel } from "@/lib/movements/format";
+import { dayLabel, onDayLabel } from "@/lib/movements/format";
 import { getBalances, getMovements, openApp } from "@/lib/movements/data";
 import { SETTINGS_PATH } from "@/lib/onboarding/steps";
-import { getPayOverview } from "@/lib/pay-periods/data";
+import { getPayOverview, type FixedExpenseItem } from "@/lib/pay-periods/data";
 import { getPeriodSpending } from "@/lib/pay-periods/spending-data";
-import {
-  inDaysLabel,
-  paidCountLabel,
-  PERIOD_WORDS,
-  QUINCENA_PATH,
-} from "@/lib/pay-periods/summary";
+import { inDaysLabel, PERIOD_WORDS, QUINCENA_PATH } from "@/lib/pay-periods/summary";
+import { fixedPocketPath, pocketProgress } from "@/lib/pockets/fixed";
 import { POCKET_NOUNS, POCKET_PATHS } from "@/lib/pockets/pockets";
 import { cn } from "@/lib/utils";
 
+/**
+ * Inicio: cuánto tienes (la cifra principal, con el color de cómo vas), cuánto puedes gastar hoy,
+ * los próximos pagos y los últimos movimientos.
+ */
 export default function HomePage() {
   return (
     <Suspense fallback={<ScreenFallback />}>
@@ -42,12 +44,10 @@ async function Home() {
     getMovements(db, undefined, 5),
     getPayOverview(db, user),
   ]);
-  const beforeFirstPay = !pay.period;
   const spending = pay.period
     ? await getPeriodSpending(db, pay.period.id, formatIsoDate(pay.today))
     : null;
-  const balance = beforeFirstPay ? balances.account + balances.cash : spending?.available;
-  const visual = spending ? SPENDING_STATE[spending.status] : null;
+  const state = spending ? SPENDING_STATE[spending.status] : null;
   const money = (amount: number) => formatMoney(amount, { currency: user.currency });
   const pockets = [
     { kind: "account", label: "Cuenta", amount: balances.account },
@@ -55,10 +55,12 @@ async function Home() {
   ] as const;
   // Un bolsillo puede quedar en negativo: se avisa, pero no se bloquea.
   const negative = pockets.filter((pocket) => pocket.amount < 0);
+  // Cuenta, efectivo y la plata de los bolsillos de los gastos fijos, que se ven en la quincena.
   const tiles = [
     ...pockets.map((pocket) => ({ ...pocket, href: POCKET_PATHS[pocket.kind] })),
-    { kind: "pockets", label: "Bolsillos", amount: null, href: QUINCENA_PATH },
+    { kind: "pockets", label: "Bolsillos", amount: balances.pockets, href: QUINCENA_PATH },
   ];
+  const nextOn = onDayLabel(formatIsoDate(pay.next.date), pay.today);
 
   return (
     <Screen>
@@ -76,71 +78,58 @@ async function Home() {
       <section
         className={cn(
           "flex flex-col gap-1 rounded-[28px] border p-5",
-          visual?.style ?? "border-transparent bg-card",
+          state?.card ?? "border-transparent bg-card",
         )}
       >
-        <p className="text-muted-foreground">
-          {beforeFirstPay ? "Saldo en cuenta y efectivo" : "Lo que tienes para usar"}
+        <p className={state?.text ?? "text-muted-foreground"}>Hola, {user.name}. Tienes</p>
+        <p className="font-display text-[clamp(40px,13vw,52px)] leading-[1.05] font-bold tracking-[-0.03em] tabular-nums">
+          {money(balances.total)}
         </p>
-        <p className="break-words font-display text-[clamp(36px,12vw,52px)] leading-[1.05] font-bold tracking-[-0.03em] tabular-nums">
-          {balance === undefined ? "—" : money(balance)}
-        </p>
-        {visual ? (
-          <p className="mt-1 text-sm text-muted-foreground">
-            <strong className={visual.color}>{visual.title}.</strong>{" "}
-            {spending?.status === "bad"
-              ? "Tus compromisos superan la plata que tienes."
-              : spending?.available === 0
-                ? "Ya se acabó el libre de esta quincena."
-                : spending?.status === "regular"
-                  ? "Vas gastando más rápido de lo previsto."
-                  : "Tu gasto va al ritmo de la quincena."}
-          </p>
-        ) : (
-          <p className="mt-1 text-sm text-muted-foreground">
-            {pay.period
-              ? "El cálculo de la quincena estará disponible al actualizar la base."
-              : "Al registrar tu primer pago, verás el disponible de la quincena."}
+        {spending && state && (
+          <p className={cn("mt-1 text-sm", state.text)}>
+            <span className={cn("font-semibold", state.strong)}>
+              {state.title}
+              {spending.available < 0 && ` por ${money(-spending.available)}`}
+            </span>{" "}
+            · día {spending.day} de {spending.periodDays}
           </p>
         )}
-        <ul
-          className={cn(
-            "mt-3.5 grid gap-1.5 border-t border-border pt-2.5",
-            beforeFirstPay ? "grid-cols-2" : "grid-cols-3",
-          )}
-        >
+        {/* Cuenta y efectivo lado a lado; los bolsillos debajo, a lo ancho, para que las cifras
+            quepan completas en un celular angosto. */}
+        <ul className="mt-3.5 grid grid-cols-2 gap-2.5">
           {tiles.map((pocket) => (
             <li
               key={pocket.kind}
-              className={cn("min-w-0", beforeFirstPay && pocket.amount === null && "col-span-2")}
+              className={cn("min-w-0", pocket.kind === "pockets" && "col-span-2")}
             >
+              {/* Cada bolsillo abre su pantalla, con su saldo, sus movimientos y el cuadre. */}
               <Link
                 href={pocket.href}
-                className={cn(
-                  "flex min-h-11 items-center justify-center rounded-lg text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-secondary",
-                  beforeFirstPay && pocket.amount !== null && "flex-col",
-                )}
+                className="flex min-w-0 flex-col gap-0.5 rounded-[12px] bg-foreground/7 px-3.5 py-2.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-foreground/12"
               >
-                <span className="flex items-center">
+                <span
+                  className={cn(
+                    "flex items-center gap-0.5 text-[13px]",
+                    state?.text ?? "text-muted-foreground",
+                  )}
+                >
                   {pocket.label}
-                  <ChevronRight aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                  <ChevronRight aria-hidden="true" className="size-3.5" />
                 </span>
-                {beforeFirstPay && pocket.amount !== null && (
-                  <span
-                    className={cn(
-                      "max-w-full break-words font-display text-lg font-bold tabular-nums",
-                      pocket.amount < 0 && "text-gasto",
-                    )}
-                  >
-                    {money(pocket.amount)}
-                  </span>
-                )}
+                <span
+                  className={cn(
+                    "text-[17px] font-semibold tabular-nums",
+                    pocket.amount < 0 && "text-gasto",
+                  )}
+                >
+                  {money(pocket.amount)}
+                </span>
               </Link>
             </li>
           ))}
         </ul>
         {negative.length > 0 && (
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p className={cn("mt-2 text-sm", state?.text ?? "text-muted-foreground")}>
             <span className="font-semibold text-gasto">
               {negative.length > 1
                 ? "Tu cuenta y tu efectivo están en negativo."
@@ -151,10 +140,44 @@ async function Home() {
         )}
       </section>
 
-      {spending && <AvailableToday spending={spending} money={money} />}
-      {spending && <BudgetPreview spending={spending} money={money} />}
+      {spending && (
+        <AvailableToday
+          spending={spending}
+          nextPay={
+            pay.next.days < 0
+              ? `Esperábamos tu pago ${nextOn}`
+              : `Te pagan ${nextOn}${pay.next.days > 0 ? `, ${inDaysLabel(pay.next.days)}` : ""}`
+          }
+          money={money}
+        />
+      )}
 
-      <PayPeriodCards overview={pay} money={money} title={PERIOD_WORDS[user.payFrequency].title} />
+      {/* Antes del primer pago, o desde PAY_WINDOW_DAYS antes del siguiente. */}
+      {(!pay.period || pay.next.open) && (
+        <section className="flex flex-col gap-3 rounded-[28px] bg-card p-5">
+          <h2 className="font-display text-lg font-semibold">¿Ya te pagaron?</h2>
+          <p className="-mt-1.5 text-muted-foreground">
+            {pay.period
+              ? "Cuando te llegue, regístralo."
+              : `Regístralo para empezar a apartar. Lo esperamos ${nextOn}${pay.next.days > 0 ? `, ${inDaysLabel(pay.next.days)}` : ""}.`}
+          </p>
+          <Link
+            href={`/me-pagaron?volver=${encodeURIComponent("/")}`}
+            className={buttonVariants({ className: "w-full" })}
+          >
+            Me pagaron
+          </Link>
+        </section>
+      )}
+
+      {pay.period && (
+        <Upcoming
+          items={pay.items}
+          today={pay.today}
+          money={money}
+          periodTitle={PERIOD_WORDS[user.payFrequency].title}
+        />
+      )}
 
       <section className="flex flex-col gap-2.5">
         <div className="flex items-center justify-between gap-3 px-1">
@@ -185,72 +208,69 @@ async function Home() {
   );
 }
 
-/**
- * La quincena en Inicio. Cerca del próximo pago (desde PAY_WINDOW_DAYS antes) o antes del
- * primero, arriba aparece «¿Ya te pagaron?» con el botón para registrarlo; la tarjeta de la
- * quincena sigue debajo hasta que se registre el pago.
- */
-function PayPeriodCards({
-  overview: { today, period, pocketTotals, next },
+/** «Lo que viene»: los gastos fijos que faltan por pagar y si ya está apartada su plata. */
+function Upcoming({
+  items,
+  today,
   money,
-  title,
+  periodTitle,
 }: {
-  overview: Awaited<ReturnType<typeof getPayOverview>>;
+  items: FixedExpenseItem[];
+  today: CalendarDate;
   money: (amount: number) => string;
-  title: string;
+  periodTitle: string;
 }) {
-  const nextOn = onDayLabel(formatIsoDate(next.date), today);
-  const when =
-    next.days < 0
-      ? `Lo esperábamos ${nextOn}.`
-      : next.days === 0
-        ? "Según tus días de pago, te pagan hoy."
-        : `Te pagan ${nextOn}, ${inDaysLabel(next.days)}.`;
+  const pending = items.filter((item) => item.paidAmount === null);
 
   return (
-    <>
-      {(!period || next.open) && (
-        <section className="flex flex-col gap-3 rounded-[28px] bg-card p-5">
-          <h2 className="font-display text-lg font-semibold">¿Ya te pagaron?</h2>
-          <p className="-mt-1.5 text-muted-foreground">
-            {!period
-              ? `Regístralo para empezar a apartar. Lo esperamos ${nextOn}${next.days > 0 ? `, ${inDaysLabel(next.days)}` : ""}.`
-              : `${when} Cuando te llegue, regístralo.`}
-          </p>
-          <Link
-            href={`/me-pagaron?volver=${encodeURIComponent("/")}`}
-            className={buttonVariants({ className: "w-full" })}
-          >
-            Me pagaron
-          </Link>
-        </section>
-      )}
-
-      {period && (
+    <section className="flex flex-col gap-1 rounded-[28px] bg-card px-5 pt-3 pb-4">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-display text-lg font-semibold">Lo que viene</h2>
         <Link
           href={QUINCENA_PATH}
-          className="flex flex-col gap-1 rounded-[28px] bg-card p-5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-secondary"
+          className="-mr-2 flex h-11 items-center rounded-full px-2 text-sm font-semibold text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          <span className="flex items-center justify-between gap-3">
-            <span className="font-display text-lg font-semibold">{title}</span>
-            <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
-          </span>
-          <span className="text-muted-foreground">{when}</span>
-          <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-border pt-3">
-            <span className="flex items-center gap-1.5">
-              <span aria-hidden="true" className="size-2 rounded-full bg-apartado" />
-              <span className="text-muted-foreground">En bolsillos</span>
-              <span className="font-display font-bold tabular-nums">
-                {money(pocketTotals.inPockets)}
-              </span>
-            </span>
-            <span className="text-[13px] text-muted-foreground">
-              · {paidCountLabel(pocketTotals.paidCount, pocketTotals.count)}
-            </span>
-          </span>
+          {periodTitle}
         </Link>
+      </div>
+      {pending.length > 0 ? (
+        <ul className="flex flex-col gap-1">
+          {pending.slice(0, 3).map((item) => {
+            const overdue = compareDates(parseIsoDate(item.dueOn)!, today) < 0;
+            const { ready, missing } = pocketProgress(item.balance, item.total);
+            return (
+              <li key={`${item.fixedExpenseId}:${item.dueOn}`}>
+                <Link
+                  href={item.hasPocket ? fixedPocketPath(item.fixedExpenseId) : QUINCENA_PATH}
+                  className="-mx-2 flex min-h-11 items-center justify-between gap-3 rounded-[12px] px-2 py-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-secondary"
+                >
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="truncate">{item.name}</span>
+                    <span className="flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted-foreground">
+                      <span className={cn(overdue && "text-gasto")}>
+                        {overdue ? "Venció " : ""}
+                        {overdue ? onDayLabel(item.dueOn, today) : dayLabel(item.dueOn, today)}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "size-1.5 rounded-full",
+                          ready ? "bg-apartado" : "bg-muted-foreground",
+                        )}
+                      />
+                      {ready ? "ya apartado" : `faltan ${money(missing)}`}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-semibold tabular-nums">{money(item.total)}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="pb-1 text-muted-foreground">No te falta pagar ningún gasto fijo.</p>
       )}
-    </>
+    </section>
   );
 }
 

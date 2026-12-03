@@ -1,101 +1,89 @@
-import Link from "next/link";
-
 import { CategoryIcon } from "@/components/movements/category-icon";
 import type { PeriodSpending } from "@/lib/pay-periods/spending";
 import { cn } from "@/lib/utils";
 
 type MoneyFormat = (value: number) => string;
 
+/** El estado de la quincena: pinta la tarjeta del balance y le pone palabras. */
 export const SPENDING_STATE = {
   good: {
     title: "Vas a buen ritmo",
-    style: "border-estado-bueno-borde bg-estado-bueno-fondo",
-    color: "text-libre",
+    card: "border-estado-bueno-borde bg-estado-bueno-fondo",
+    text: "text-estado-bueno-texto",
+    strong: "text-estado-bueno",
   },
   regular: {
     title: "Vas justo",
-    style: "border-estado-regular-borde bg-estado-regular-fondo",
-    color: "text-apartado",
+    card: "border-estado-regular-borde bg-estado-regular-fondo",
+    text: "text-estado-regular-texto",
+    strong: "text-estado-regular",
   },
   bad: {
     title: "Te pasaste",
-    style: "border-estado-malo-borde bg-estado-malo-fondo",
-    color: "text-gasto",
+    card: "border-estado-malo-borde bg-estado-malo-fondo",
+    text: "text-estado-malo-texto",
+    strong: "text-estado-malo",
   },
 } as const;
 
+/** Cuánto puede gastar hoy, cuándo llega el próximo pago y en qué está la plata. */
 export function AvailableToday({
   spending,
+  nextPay,
   money,
 }: {
   spending: PeriodSpending;
+  nextPay: string;
   money: MoneyFormat;
 }) {
   const segments = [
     { label: "Libre", amount: Math.max(0, spending.available), color: "bg-libre" },
-    { label: "Apartado y por apartar", amount: spending.committed, color: "bg-apartado" },
+    { label: "Apartado", amount: spending.committed, color: "bg-apartado" },
     { label: "Gastado", amount: spending.spent, color: "bg-gasto" },
   ];
-  const total = segments.reduce((sum, segment) => sum + segment.amount, 0);
-  const breakdown: [string, number][] = [
-    ["Apartado", spending.protected],
-    ["Falta por apartar", spending.missing],
-    ["Disponible", spending.available],
-  ];
-  if (spending.reconciled !== 0) breakdown.push(["Sin registrar", spending.reconciled]);
 
   return (
-    <section className="rounded-[28px] bg-card p-5">
-      <details>
-        <summary className="cursor-pointer rounded-lg focus-visible:ring-3 focus-visible:ring-ring/50">
-          <span className="font-semibold">
-            {spending.overdue ? "Disponible mientras llega el pago" : "Hoy puedes gastar"}
-          </span>
-          <span
+    <section className="flex flex-col gap-4 rounded-[28px] bg-card p-5">
+      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-muted-foreground">
+            {spending.overdue ? "Te queda para gastar" : "Hoy puedes gastar"}
+          </h2>
+          <p
             className={cn(
-              "mt-1 block font-display text-[34px] font-bold leading-none tabular-nums",
+              "font-display text-[clamp(34px,10vw,40px)] leading-none font-bold tracking-[-0.03em] tabular-nums",
               spending.available > 0 ? "text-libre" : "text-gasto",
             )}
           >
             {money(spending.daily ?? Math.max(0, spending.available))}
-          </span>
-          <span className="mt-2 block text-sm text-muted-foreground">
-            {spending.available < 0
-              ? `Te faltan ${money(-spending.available)}.`
-              : spending.overdue
-                ? "El próximo pago está atrasado."
-                : spending.remainingDays === 1
-                  ? "Para lo que queda hasta el próximo pago."
-                  : `Repartido entre ${spending.remainingDays} días, contando hoy.`}
-          </span>
-        </summary>
-        <dl className="mt-3 grid gap-1.5 border-t border-border pt-3 text-sm">
-          {breakdown.map(([label, value]) => (
-            <div key={label} className="flex items-center justify-between gap-2">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="font-semibold tabular-nums">{money(value)}</dd>
-            </div>
-          ))}
-        </dl>
-      </details>
-      <div aria-hidden="true" className="mt-4 flex h-2 overflow-hidden rounded-full bg-border">
-        {segments.map(({ label, amount, color }) => (
-          <span
-            key={label}
-            className={color}
-            style={{ width: `${total ? (amount / total) * 100 : 0}%` }}
-          />
-        ))}
+          </p>
+        </div>
+        <p className="min-w-[6.5rem] flex-1 pb-0.5 text-right text-[13px] text-balance text-muted-foreground">
+          {nextPay}
+        </p>
       </div>
-      <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      <div aria-hidden="true" className="flex h-2.5 gap-[3px]">
+        {segments
+          .filter(({ amount }) => amount > 0)
+          .map(({ label, amount, color }) => (
+            <span
+              key={label}
+              className={cn("min-w-1 rounded-full", color)}
+              style={{ flex: `${amount} 1 0` }}
+            />
+          ))}
+      </div>
+      <dl className="grid grid-cols-3 gap-2">
         {segments.map(({ label, amount, color }) => (
-          <li key={label} className="flex items-center gap-1.5">
-            <span aria-hidden="true" className={cn("size-2 rounded-full", color)} />
-            {label}{" "}
-            <strong className="font-medium tabular-nums text-foreground">{money(amount)}</strong>
-          </li>
+          <div key={label} className="flex min-w-0 flex-col gap-0.5">
+            <dt className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+              <span aria-hidden="true" className={cn("size-2 rounded-full", color)} />
+              {label}
+            </dt>
+            <dd className="text-[15px] font-semibold tabular-nums">{money(amount)}</dd>
+          </div>
         ))}
-      </ul>
+      </dl>
     </section>
   );
 }
@@ -146,35 +134,5 @@ export function BudgetLines({
         </li>
       ))}
     </ul>
-  );
-}
-
-export function BudgetPreview({
-  spending,
-  money,
-}: {
-  spending: PeriodSpending;
-  money: MoneyFormat;
-}) {
-  const assigned = spending.categories.filter((row) => row.planned !== null);
-  return (
-    <section className="rounded-[28px] bg-card px-5 pt-4 pb-2">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="font-display text-lg font-semibold">Presupuestos</h2>
-        <Link
-          href="/quincena#presupuestos"
-          className="flex min-h-11 items-center rounded-lg text-sm font-semibold text-libre focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          {assigned.length ? "Ver todos" : "Poner topes"}
-        </Link>
-      </div>
-      {assigned.length > 0 ? (
-        <BudgetLines rows={assigned.slice(0, 3)} money={money} />
-      ) : (
-        <p className="pb-3 text-sm text-muted-foreground">
-          Puedes poner un tope para cada gasto variable.
-        </p>
-      )}
-    </section>
   );
 }

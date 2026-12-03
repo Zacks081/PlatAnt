@@ -27,6 +27,7 @@ describe("disponible y topes", () => {
     expect(result.available).toBe(660);
     expect(result.unassigned).toBe(0);
     expect(result.daily).toBe(44);
+    expect([result.day, result.periodDays]).toEqual([1, 15]);
   });
 
   it("pagar desde una reserva ya cubierta conserva el disponible", () => {

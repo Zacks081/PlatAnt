@@ -90,15 +90,6 @@ async function PayPeriod() {
               ? `El próximo pago se esperaba ${nextOn}. Cuando llegue, regístralo en Inicio.`
               : `Te pagan otra vez ${nextOn}, ${inDaysLabel(next.days)}.`}
           </p>
-          <Link
-            href={`/me-pagaron?volver=${encodeURIComponent(QUINCENA_PATH)}`}
-            className={cn(
-              "mt-2 flex min-h-11 w-fit items-center rounded-full font-semibold text-libre",
-              focusRing,
-            )}
-          >
-            Me pagaron
-          </Link>
           {/* Las tres cifras son solo de los gastos fijos, no de toda la plata de la quincena. */}
           <h2 className="mt-3.5 border-t border-border pt-3.5 text-sm font-semibold">
             Gastos fijos
