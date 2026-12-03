@@ -243,6 +243,32 @@ isOneToOne: false
       referencedColumns: ["user_id","id"]
     }
                   ]
+                },"period_budgets": {
+                  Row: {
+                    "amount": number,"category_id": string,"pay_period_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"category_id": string,"pay_period_id": string,"user_id"?: string
+                  }
+                  Update: {
+                    "amount"?: number,"category_id"?: string,"pay_period_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "period_budgets_user_id_category_id_fkey"
+      columns: ["user_id","category_id"]
+isOneToOne: false
+      referencedRelation: "categories"
+      referencedColumns: ["user_id","id"]
+    },{
+      foreignKeyName: "period_budgets_user_id_pay_period_id_fkey"
+      columns: ["user_id","pay_period_id"]
+isOneToOne: false
+      referencedRelation: "pay_periods"
+      referencedColumns: ["user_id","id"]
+    }
+                  ]
                 },"pockets": {
                   Row: {
                     "archived_at": string | null,"created_at": string,"fixed_expense_id": string | null,"id": string,"kind": Database["public"]['Enums']["pocket_kind"],"name": string,"user_id": string
@@ -377,6 +403,9 @@ isOneToOne: false
 "pay_instance_key":
 { Args: { "p_month": string,"p_slot": number }; Returns: number
                            },
+"period_spending_inputs":
+{ Args: { "p_period": string,"p_today": string }; Returns: Json
+                           },
 "pocket_balance":
 { Args: { "p_pocket": string }; Returns: number
                            },
@@ -393,6 +422,9 @@ isOneToOne: false
                            },
 "save_credit_card":
 { Args: { "p_debt": number,"p_monthly_rate": number,"p_payment_day": number,"p_rate_is_estimated": boolean,"p_statement_day": number }; Returns: string
+                           },
+"save_period_budget":
+{ Args: { "p_amount": number,"p_category": string,"p_period": string }; Returns: undefined
                            },
 "save_transfer":
 { Args: { "p_amount": number,"p_description"?: string,"p_fee"?: number,"p_from": Database["public"]['Enums']["pocket_kind"],"p_id"?: string,"p_occurred_on": string }; Returns: string

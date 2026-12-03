@@ -1,0 +1,75 @@
+import { z } from "zod";
+
+import { daysBetween, parseIsoDate } from "@/lib/dates";
+
+const integer = z.number().int();
+const date = z.iso.date();
+export const spendingInputsSchema = z.object({
+  startsOn: date,
+  expectedEndOn: date,
+  nextStart: date.nullable(),
+  asOf: date,
+  received: integer,
+  liquid: integer,
+  protected: integer,
+  missing: integer,
+  fixedPaid: integer,
+  reconciled: integer,
+  categories: z.array(
+    z.object({
+      category_id: z.uuid().nullable(),
+      name: z.string(),
+      icon: z.string().nullable(),
+      planned: integer.nullable(),
+      spent: integer,
+    }),
+  ),
+});
+
+export type SpendingInputs = z.infer<typeof spendingInputsSchema>;
+
+/** Presupuesto recomendado para gastos variables y caja disponible hasta el próximo pago. */
+export function periodSpending(input: SpendingInputs) {
+  const categories = input.categories.map((category) => ({
+    ...category,
+    remainder: category.planned === null ? null : category.planned - category.spent,
+  }));
+  const spent = categories.reduce((total, row) => total + row.spent, 0);
+  const planned = categories.reduce((total, row) => total + (row.planned ?? 0), 0);
+  const allocated = categories.reduce((total, row) => total + Math.max(0, row.remainder ?? 0), 0);
+  const committed = input.protected + input.missing;
+  const available = input.liquid - committed;
+  const unassigned = Math.max(0, available - allocated);
+  const days = (from: string, to: string) => daysBetween(parseIsoDate(from)!, parseIsoDate(to)!);
+  const remainingDays = days(input.asOf, input.expectedEndOn);
+  const overdue = !input.nextStart && remainingDays < 0;
+  const daily =
+    input.nextStart || overdue
+      ? null
+      : Math.floor(Math.max(0, available) / Math.max(1, remainingDays));
+  const periodDays = Math.max(1, days(input.startsOn, input.nextStart ?? input.expectedEndOn));
+  const elapsedDays = Math.min(periodDays, Math.max(0, days(input.startsOn, input.asOf) + 1));
+  const pace = (Math.max(0, available + spent) * elapsedDays) / periodDays;
+  const overPace = spent > pace * 1.1;
+  const status = available < 0 ? "bad" : overPace || available === 0 ? "regular" : "good";
+
+  return {
+    ...input,
+    categories,
+    spent,
+    planned,
+    committed,
+    available,
+    unassigned,
+    remainingDays: Math.max(1, remainingDays),
+    overdue,
+    daily,
+    status,
+  } as const;
+}
+
+export type PeriodSpending = ReturnType<typeof periodSpending>;
+
+export function periodClosingPath(periodId: string) {
+  return `/quincena/cierre/${periodId}`;
+}

@@ -9,6 +9,7 @@ import { setFlash } from "@/lib/flash";
 import { firstFieldErrors, readForm, type FormState } from "@/lib/forms";
 import { formatMoney } from "@/lib/money";
 import { onDayLabel } from "@/lib/movements/format";
+import { MAX_AMOUNT, parseMoneyInput } from "@/lib/money-input";
 import { openApp } from "@/lib/movements/data";
 import { paySchema, safeReturnPath } from "@/lib/movements/validation";
 import { getCurrentPeriod } from "@/lib/pay-periods/data";
@@ -20,6 +21,7 @@ import {
   payMonthIso,
   payOptions,
 } from "@/lib/pay-periods/schedule";
+import { periodClosingPath } from "@/lib/pay-periods/spending";
 import { payName, PAY_WINDOW_DAYS, PERIOD_WORDS, QUINCENA_PATH } from "@/lib/pay-periods/summary";
 
 /**
@@ -151,7 +153,7 @@ export async function registerPay(
       ? `${PERIOD_WORDS[user.payFrequency].opened}: pasamos ${money(total)} a ${count} ${count === 1 ? "bolsillo" : "bolsillos"}`
       : `Pago de ${money(amount)} guardado`,
   );
-  finish(QUINCENA_PATH);
+  finish(last ? periodClosingPath(last.id) : QUINCENA_PATH);
 }
 
 /** Corregir el valor, la fecha o el bolsillo del último pago. */
@@ -214,4 +216,42 @@ export async function deletePay(periodId: string, back: string): Promise<void> {
   }
   await setFlash(error ? "No pudimos borrar el pago." : "Pago borrado");
   finish(error ? safeReturnPath(back) : QUINCENA_PATH);
+}
+
+const budgetSchema = z.object({
+  category: z.uuid("Elige una categoría."),
+  amount: z
+    .string()
+    .transform(parseMoneyInput)
+    .pipe(
+      z
+        .number({ error: "Escribe un tope." })
+        .int()
+        .min(0)
+        .max(MAX_AMOUNT, "El tope es demasiado grande."),
+    ),
+});
+
+export async function saveBudget(
+  periodId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { db } = await openApp();
+  const values = readForm(formData, ["category", "amount"]);
+  const parsed = budgetSchema.safeParse(values);
+  if (!parsed.success) return { errors: firstFieldErrors(parsed.error), values };
+  if ((await getCurrentPeriod(db))?.id !== periodId) {
+    return { message: "Cambió la quincena. Vuelve a abrirla para guardar el tope.", values };
+  }
+  const { error } = await db.rpc("save_period_budget", {
+    p_period: periodId,
+    p_category: parsed.data.category,
+    p_amount: parsed.data.amount,
+  });
+  if (error?.code === "PGRST202")
+    return { message: "Actualiza la base para habilitar los topes.", values };
+  if (error) return { message: SAVE_ERROR, values };
+  await setFlash(parsed.data.amount ? "Tope guardado" : "Quitaste el tope");
+  finish(`${QUINCENA_PATH}#presupuestos`);
 }

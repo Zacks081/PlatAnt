@@ -4,16 +4,22 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { CategoryIcon } from "@/components/movements/category-icon";
+import { BudgetForm } from "@/components/pay-periods/budget-form";
+import { BudgetLines } from "@/components/pay-periods/spending-cards";
 import { BackLink, Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { compareDates, formatIsoDate, parseIsoDate, type CalendarDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { openApp } from "@/lib/movements/data";
+import { getCategories, openApp } from "@/lib/movements/data";
 import { dayLabel, onDayLabel } from "@/lib/movements/format";
 import { stepPath } from "@/lib/onboarding/steps";
 import { getPayOverview, type FixedExpenseItem } from "@/lib/pay-periods/data";
+import { periodClosingPath } from "@/lib/pay-periods/spending";
+import { getPeriodSpending } from "@/lib/pay-periods/spending-data";
 import { inDaysLabel, PERIOD_WORDS, QUINCENA_PATH } from "@/lib/pay-periods/summary";
 import { fixedPocketPath, pocketProgress } from "@/lib/pockets/fixed";
 import { cn } from "@/lib/utils";
+
+import { saveBudget } from "./actions";
 
 export const metadata: Metadata = { title: "Quincena" };
 
@@ -33,7 +39,25 @@ export default function PayPeriodPage() {
 
 async function PayPeriod() {
   const { user, db } = await openApp();
-  const { today, period, items, pocketTotals, next } = await getPayOverview(db, user);
+  const { today, period, previousPeriod, items, pocketTotals, next } = await getPayOverview(
+    db,
+    user,
+  );
+  const [spending, categories] = period
+    ? await Promise.all([
+        getPeriodSpending(db, period.id, formatIsoDate(today)),
+        getCategories(db, "expense"),
+      ])
+    : ([null, []] as const);
+  const categoryOptions = categories.map((category) => ({
+    value: category.id,
+    label: category.name,
+  }));
+  const planned = Object.fromEntries(
+    spending?.categories.flatMap((row) =>
+      row.category_id && row.planned !== null ? [[row.category_id, row.planned]] : [],
+    ) ?? [],
+  );
   const money = (amount: number) => formatMoney(amount, { currency: user.currency });
   const words = PERIOD_WORDS[user.payFrequency];
   const nextOn = onDayLabel(formatIsoDate(next.date), today);
@@ -82,9 +106,9 @@ async function PayPeriod() {
           <dl className="mt-2 grid grid-cols-3 gap-3">
             {(
               [
-                ["En bolsillos", pocketTotals.inPockets, "bg-apartado"],
-                ["Pagado", pocketTotals.paid, "bg-libre"],
-                ["Falta", pocketTotals.missing, "bg-foreground"],
+                ["En bolsillos", spending?.protected ?? pocketTotals.inPockets, "bg-apartado"],
+                ["Pagado", spending?.fixedPaid ?? pocketTotals.paid, "bg-libre"],
+                ["Falta", spending?.missing ?? pocketTotals.missing, "bg-foreground"],
               ] as const
             ).map(([label, amount, dot]) => (
               <div key={label} className="flex min-w-0 flex-col gap-0.5">
@@ -107,6 +131,26 @@ async function PayPeriod() {
             {next.days > 0 ? `, ${inDaysLabel(next.days)}` : ""}. Cuando te paguen, regístralo en
             Inicio: desde ahí la app aparta lo de tus gastos fijos.
           </p>
+        </section>
+      )}
+
+      {period && spending && (
+        <section id="presupuestos" className="scroll-mt-3 rounded-[28px] bg-card p-5">
+          <h2 className="font-display text-xl font-semibold">Presupuestos</h2>
+          <div className="mt-2 flex items-center justify-between gap-2 text-sm">
+            <span className="text-muted-foreground">Sin asignar del saldo libre</span>
+            <strong className="tabular-nums">{money(spending.unassigned)}</strong>
+          </div>
+          <BudgetLines rows={spending.categories} money={money} />
+          {categoryOptions.length > 0 && (
+            <div className="mt-3 border-t border-border pt-3">
+              <BudgetForm
+                action={saveBudget.bind(null, period.id)}
+                options={categoryOptions}
+                amounts={planned}
+              />
+            </div>
+          )}
         </section>
       )}
 
@@ -135,6 +179,17 @@ async function PayPeriod() {
             </p>
           )}
         </section>
+      )}
+      {previousPeriod && (
+        <Link
+          href={periodClosingPath(previousPeriod.id)}
+          className={cn(
+            "flex min-h-12 items-center rounded-[24px] bg-card px-5 font-semibold text-libre",
+            focusRing,
+          )}
+        >
+          Ver el último cierre
+        </Link>
       )}
     </Screen>
   );
