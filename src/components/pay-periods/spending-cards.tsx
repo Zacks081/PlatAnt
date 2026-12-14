@@ -33,7 +33,8 @@ export function AvailableToday({
   money,
 }: {
   spending: PeriodSpending;
-  nextPay: string;
+  /** Cada texto va en su línea: «Te pagan el vie 13 nov,» y «en 8 días». */
+  nextPay: string[];
   money: MoneyFormat;
 }) {
   const segments = [
@@ -44,22 +45,26 @@ export function AvailableToday({
 
   return (
     <section className="flex flex-col gap-4 rounded-[28px] bg-card p-5">
-      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
+      <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1">
         <div className="flex flex-col gap-1">
           <h2 className="text-muted-foreground">
             {spending.overdue ? "Te queda para gastar" : "Hoy puedes gastar"}
           </h2>
           <p
             className={cn(
-              "font-display text-[clamp(34px,10vw,40px)] leading-none font-bold tracking-[-0.03em] tabular-nums",
+              "font-display text-[40px] leading-none font-bold tracking-[-0.03em] tabular-nums",
               spending.available > 0 ? "text-libre" : "text-gasto",
             )}
           >
             {money(spending.daily ?? Math.max(0, spending.available))}
           </p>
         </div>
-        <p className="min-w-[6.5rem] flex-1 pb-0.5 text-right text-[13px] text-balance text-muted-foreground">
-          {nextPay}
+        <p className="min-w-24 flex-1 pb-[3px] text-right text-[13px] text-muted-foreground">
+          {nextPay.map((line) => (
+            <span key={line} className="block">
+              {line}
+            </span>
+          ))}
         </p>
       </div>
       <div aria-hidden="true" className="flex h-2.5 gap-[3px]">
@@ -80,7 +85,7 @@ export function AvailableToday({
               <span aria-hidden="true" className={cn("size-2 rounded-full", color)} />
               {label}
             </dt>
-            <dd className="text-[15px] font-semibold tabular-nums">{money(amount)}</dd>
+            <dd className="font-semibold tabular-nums">{money(amount)}</dd>
           </div>
         ))}
       </dl>

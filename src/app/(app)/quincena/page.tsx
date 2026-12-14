@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { CategoryIcon } from "@/components/movements/category-icon";
 import { BudgetForm } from "@/components/pay-periods/budget-form";
 import { BudgetLines } from "@/components/pay-periods/spending-cards";
-import { BackLink, Screen, ScreenFallback } from "@/components/onboarding/screen";
+import { Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { compareDates, formatIsoDate, parseIsoDate, type CalendarDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { getCategories, openApp } from "@/lib/movements/data";
@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 
 import { saveBudget } from "./actions";
 
-export const metadata: Metadata = { title: "Quincena" };
+export const metadata: Metadata = { title: "Bolsillos" };
 
 const focusRing = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
@@ -64,9 +64,8 @@ async function PayPeriod() {
 
   return (
     <Screen>
-      <header className="flex min-h-11 items-center gap-3">
-        <BackLink href="/" label="Volver al inicio" />
-        <h1 className="font-display text-[28px] font-bold tracking-[-0.02em]">{words.title}</h1>
+      <header className="flex min-h-11 items-center pl-2">
+        <h1 className="font-display text-[28px] font-bold tracking-[-0.02em]">Bolsillos</h1>
       </header>
 
       {period ? (
@@ -125,29 +124,9 @@ async function PayPeriod() {
         </section>
       )}
 
-      {period && spending && (
-        <section id="presupuestos" className="scroll-mt-3 rounded-[28px] bg-card p-5">
-          <h2 className="font-display text-xl font-semibold">Presupuestos</h2>
-          <div className="mt-2 flex items-center justify-between gap-2 text-sm">
-            <span className="text-muted-foreground">Sin asignar del saldo libre</span>
-            <strong className="tabular-nums">{money(spending.unassigned)}</strong>
-          </div>
-          <BudgetLines rows={spending.categories} money={money} />
-          {categoryOptions.length > 0 && (
-            <div className="mt-3 border-t border-border pt-3">
-              <BudgetForm
-                action={saveBudget.bind(null, period.id)}
-                options={categoryOptions}
-                amounts={planned}
-              />
-            </div>
-          )}
-        </section>
-      )}
-
       {period && (
         <section className="flex flex-col gap-2.5">
-          <h2 className="px-1 font-display text-lg font-semibold">Bolsillos</h2>
+          <h2 className="px-1 font-display text-lg font-semibold">Tus gastos fijos</h2>
           {items.length > 0 ? (
             <ul className="flex flex-col divide-y divide-border rounded-[24px] bg-card px-4">
               {items.map((item) => (
@@ -171,6 +150,27 @@ async function PayPeriod() {
           )}
         </section>
       )}
+
+      {period && spending && (
+        <section id="presupuestos" className="scroll-mt-3 rounded-[28px] bg-card p-5">
+          <h2 className="font-display text-xl font-semibold">Presupuestos</h2>
+          <div className="mt-2 flex items-center justify-between gap-2 text-sm">
+            <span className="text-muted-foreground">Sin asignar del saldo libre</span>
+            <strong className="tabular-nums">{money(spending.unassigned)}</strong>
+          </div>
+          <BudgetLines rows={spending.categories} money={money} />
+          {categoryOptions.length > 0 && (
+            <div className="mt-3 border-t border-border pt-3">
+              <BudgetForm
+                action={saveBudget.bind(null, period.id)}
+                options={categoryOptions}
+                amounts={planned}
+              />
+            </div>
+          )}
+        </section>
+      )}
+
       {previousPeriod && (
         <Link
           href={periodClosingPath(previousPeriod.id)}
