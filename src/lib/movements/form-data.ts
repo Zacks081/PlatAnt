@@ -14,9 +14,10 @@ export async function movementFormData(
   /** Al editar, la categoría que ya tiene el movimiento se ofrece aunque esté oculta. */
   currentCategoryId: string | null = null,
 ) {
-  const [categories, pockets] = await Promise.all([
+  const [categories, pockets, card] = await Promise.all([
     getCategories(db, kind, { includeHidden: true }),
     getPockets(db),
+    db.from("credit_cards").select("monthly_rate, rate_is_estimated").maybeSingle(),
   ]);
   const today = todayInTimeZone(user.timeZone);
   const visible = categories.filter(
@@ -30,6 +31,10 @@ export async function movementFormData(
         ?.id ?? null,
     /** El bolsillo de la tarjeta: al elegirlo se pregunta a cuántas cuotas. */
     cardPocketId: pockets.find((pocket) => pocket.kind === "credit_card")?.id ?? null,
+    /** El interés de la tarjeta, para decir de cuánto queda cada cuota. */
+    cardRate: card.data
+      ? { monthly: Number(card.data.monthly_rate), estimated: card.data.rate_is_estimated }
+      : null,
     // A la tarjeta no le entra plata: un ingreso va a la cuenta o al efectivo.
     pockets: pockets
       .filter((pocket) => kind === "expense" || pocket.kind !== "credit_card")

@@ -10,6 +10,7 @@ import { firstFieldErrors, readForm, type FormState } from "@/lib/forms";
 import { formatMoney } from "@/lib/money";
 import { getBalances, openApp, type Db, type MovementKind } from "@/lib/movements/data";
 import {
+  advanceSchema,
   categorySchema,
   movementSchema,
   OTHER_CATEGORIES,
@@ -410,4 +411,85 @@ export async function reconcilePocket(
       : `${nouns.reconciled}: ${reconciliationLabel(result.kind).toLowerCase()} de ${formatMoney(result.amount, { currency: user.currency })}`,
   );
   finish(POCKET_PATHS[pocket]);
+}
+
+// --- Avances de la tarjeta ----------------------------------------------------
+
+/**
+ * Guardar un avance: plata prestada que pasa de la tarjeta a la cuenta o al efectivo. No es un
+ * ingreso: sube el bolsillo donde entra, sube la deuda y crea su plan de cuotas. Al editarlo,
+ * el bolsillo no cambia.
+ */
+export async function saveAdvance(
+  id: string | null,
+  back: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { user, db } = await openApp();
+  const values = readForm(formData, ["amount", "pocket", "installments", "date"]);
+
+  const parsed = advanceSchema.safeParse(values);
+  if (!parsed.success) return { errors: firstFieldErrors(parsed.error), values };
+  const advance = parsed.data;
+  if (compareDates(advance.date, todayInTimeZone(user.timeZone)) > 0) {
+    return { errors: { date: "La fecha no puede ser después de hoy." }, values };
+  }
+
+  const [{ data: card }, { data: target }] = await Promise.all([
+    db.from("credit_cards").select("id, pocket_id").maybeSingle(),
+    db.from("pockets").select("id").eq("kind", advance.pocket).maybeSingle(),
+  ]);
+  if (!card) return { message: "Primero registra tu tarjeta en Ajustes.", values };
+  if (!target) return { errors: { pocket: "Elige a dónde entró." }, values };
+
+  const row = { amount: advance.amount, occurred_on: formatIsoDate(advance.date) };
+  const saved = id
+    ? await db
+        .from("movements")
+        .update(row)
+        .eq("id", idSchema.parse(id))
+        .eq("kind", "transfer")
+        .eq("origin", "manual")
+        .eq("pocket_id", card.pocket_id)
+        .select("id")
+        .maybeSingle()
+    : await db
+        .from("movements")
+        .insert({
+          ...row,
+          kind: "transfer",
+          origin: "manual",
+          pocket_id: card.pocket_id,
+          to_pocket_id: target.id,
+        })
+        .select("id")
+        .single();
+  if (saved.error) return { message: SAVE_ERROR, values };
+  if (!saved.data) return { message: "Ese avance ya no existe.", values };
+
+  const plan = {
+    kind: "advance" as const,
+    name: "Avance",
+    principal: advance.amount,
+    installments_count: advance.installments,
+  };
+  const { error } = id
+    ? await db.from("installment_plans").update(plan).eq("movement_id", saved.data.id)
+    : await db.from("installment_plans").insert({
+        ...plan,
+        credit_card_id: card.id,
+        movement_id: saved.data.id,
+        is_initial: false,
+      });
+  if (error) {
+    // Sin plan de cuotas el avance quedaría a medias: se deshace.
+    if (!id) await db.from("movements").delete().eq("id", saved.data.id);
+    return { message: SAVE_ERROR, values };
+  }
+
+  await setFlash(
+    `Avance de ${formatMoney(advance.amount, { currency: user.currency })} ${id ? "actualizado" : "guardado"}`,
+  );
+  finish(safeReturnPath(back));
 }

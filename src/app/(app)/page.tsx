@@ -6,6 +6,8 @@ import { AvailableToday, SPENDING_STATE } from "@/components/pay-periods/spendin
 import { Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { Wordmark } from "@/components/wordmark";
 import { buttonVariants } from "@/components/ui/button";
+import { cardStatus, getCardData } from "@/lib/credit-card/data";
+import { cardSetAside } from "@/lib/credit-card/schedule";
 import {
   compareDates,
   formatIsoDate,
@@ -17,7 +19,7 @@ import { formatMoney } from "@/lib/money";
 import { dayLabel, onDayLabel } from "@/lib/movements/format";
 import { getMovements, getReconciliationBalance, openApp } from "@/lib/movements/data";
 import { SETTINGS_PATH } from "@/lib/onboarding/steps";
-import { getPayOverview, type FixedExpenseItem } from "@/lib/pay-periods/data";
+import { getPayOverview } from "@/lib/pay-periods/data";
 import { getPeriodSpending } from "@/lib/pay-periods/spending-data";
 import { inDaysLabel, QUINCENA_PATH } from "@/lib/pay-periods/summary";
 import { pocketProgress } from "@/lib/pockets/fixed";
@@ -39,15 +41,17 @@ export default function HomePage() {
 async function Home() {
   const { user, db } = await openApp();
   // Lo que hay de verdad en cada lado, incluida la plata apartada en los bolsillos.
-  const [account, cash, recent, pay] = await Promise.all([
+  const [account, cash, recent, pay, card] = await Promise.all([
     getReconciliationBalance(db, "account"),
     getReconciliationBalance(db, "cash"),
     getMovements(db, undefined, 5),
     getPayOverview(db, user),
+    getCardData(db, user.timeZone),
   ]);
   const spending = pay.period
-    ? await getPeriodSpending(db, pay.period.id, formatIsoDate(pay.today))
+    ? await getPeriodSpending(db, user, pay.period.id, formatIsoDate(pay.today), card)
     : null;
+  const cardNext = card ? cardStatus(card, pay.today).next : null;
   const state = spending ? SPENDING_STATE[spending.status] : null;
   const money = (amount: number) => formatMoney(amount, { currency: user.currency });
   const pockets = [
@@ -165,7 +169,34 @@ async function Home() {
           </section>
         )}
 
-        {pay.period && <Upcoming items={pay.items} today={pay.today} money={money} />}
+        {spending && (
+          <Upcoming
+            entries={[
+              ...pay.items
+                .filter((item) => item.paidAmount === null)
+                .map((item) => ({
+                  key: `${item.fixedExpenseId}:${item.dueOn}`,
+                  name: item.name,
+                  dueOn: item.dueOn,
+                  total: item.total,
+                  ...pocketProgress(item.balance, item.total),
+                })),
+              ...(cardNext
+                ? [
+                    {
+                      key: "tarjeta",
+                      name: "Tarjeta de crédito",
+                      dueOn: formatIsoDate(cardNext.dueOn),
+                      total: cardNext.amount,
+                      ...cardSetAside(spending, cardNext.amount),
+                    },
+                  ]
+                : []),
+            ]}
+            today={pay.today}
+            money={money}
+          />
+        )}
 
         <section className="flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-3 px-1">
@@ -197,20 +228,29 @@ async function Home() {
   );
 }
 
+type UpcomingEntry = {
+  key: string;
+  name: string;
+  dueOn: string;
+  total: number;
+  ready: boolean;
+  missing: number;
+};
+
 /**
- * «Lo que viene»: los gastos fijos que faltan por pagar y si ya está apartada su plata. Toda la
- * tarjeta abre la quincena, donde están los bolsillos.
+ * «Lo que viene»: los gastos fijos que faltan por pagar y el pago de la tarjeta, con si ya está
+ * apartada su plata. Toda la tarjeta abre la quincena, donde están los bolsillos.
  */
 function Upcoming({
-  items,
+  entries,
   today,
   money,
 }: {
-  items: FixedExpenseItem[];
+  entries: UpcomingEntry[];
   today: CalendarDate;
   money: (amount: number) => string;
 }) {
-  const pending = items.filter((item) => item.paidAmount === null);
+  const sorted = entries.toSorted((a, b) => a.dueOn.localeCompare(b.dueOn));
 
   return (
     <Link
@@ -218,18 +258,14 @@ function Upcoming({
       className="flex flex-col gap-3.5 rounded-[28px] bg-card p-5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-secondary"
     >
       <h2 className="font-display text-lg font-semibold">Lo que viene</h2>
-      {pending.length === 0 && (
+      {sorted.length === 0 && (
         <p className="text-muted-foreground">No te falta pagar ningún gasto fijo.</p>
       )}
-      {pending.slice(0, 3).map((item) => {
+      {sorted.slice(0, 3).map((item) => {
         const overdue = compareDates(parseIsoDate(item.dueOn)!, today) < 0;
-        const { ready, missing } = pocketProgress(item.balance, item.total);
         const when = dayLabel(item.dueOn, today).toLowerCase();
         return (
-          <div
-            key={`${item.fixedExpenseId}:${item.dueOn}`}
-            className="flex items-center justify-between gap-3"
-          >
+          <div key={item.key} className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-0.5">
               <span className="truncate">{item.name}</span>
               <span className="flex flex-wrap items-center gap-x-[7px] text-[13px] text-muted-foreground">
@@ -240,10 +276,10 @@ function Upcoming({
                   aria-hidden="true"
                   className={cn(
                     "size-1.5 rounded-full",
-                    ready ? "bg-apartado" : "bg-muted-foreground",
+                    item.ready ? "bg-apartado" : "bg-muted-foreground",
                   )}
                 />
-                {ready ? "ya apartado" : `faltan ${money(missing)}`}
+                {item.ready ? "ya apartado" : `faltan ${money(item.missing)}`}
               </span>
             </div>
             <span className="shrink-0 font-semibold tabular-nums">{money(item.total)}</span>

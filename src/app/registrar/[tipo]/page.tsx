@@ -77,6 +77,7 @@ async function Register({ params, searchParams }: Props) {
         otherCategoryId={form.otherCategoryId}
         pockets={form.pockets}
         cardPocketId={form.cardPocketId}
+        cardRate={form.cardRate}
         today={form.today}
         minDate={form.minDate}
         initial={{
