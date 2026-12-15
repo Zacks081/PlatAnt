@@ -60,13 +60,15 @@ async function Debts() {
     : null;
   const { items, next } = cardStatus(card, today);
   const debt = balances.cardDebt ?? 0;
-  // El avance de la deuda sale de las cuotas: lo que ya se abonó a capital de lo que se debía.
-  const loans = card.items.filter((item) => item.kind !== "subscription");
-  const original = loans.reduce((total, item) => total + item.principal, 0);
-  const remaining = items
-    .filter((item) => item.kind !== "subscription")
-    .reduce((total, item) => total + item.remaining, 0);
-  const paid = original - remaining;
+  // Lo pagado sale de la deuda real, para que cuadre con la cifra grande. El total solo suma lo
+  // que aún se está pagando: lo ya terminado sale de la cuenta.
+  const original = Math.max(
+    debt,
+    items
+      .filter((item) => item.kind !== "subscription")
+      .reduce((total, item) => total + item.principal, 0),
+  );
+  const paid = original - debt;
   const setAside = next && spending ? cardSetAside(spending, next.amount) : null;
   // Falta apartar cuando la plata no alcanza para lo que la quincena ya debía guardar.
   const short = spending ? Math.min(spending.card, Math.max(0, -spending.available)) : 0;
@@ -85,7 +87,7 @@ async function Debts() {
           <p className="font-display text-[clamp(40px,12.8vw,50px)] leading-[1.05] font-bold tracking-[-0.03em] tabular-nums">
             {money(debt)}
           </p>
-          {original > 0 && (
+          {debt > 0 && (
             <div
               role="img"
               aria-label={`Has pagado ${money(paid)} de ${money(original)}`}
@@ -99,11 +101,15 @@ async function Debts() {
           )}
           <p className={cn("mt-2 text-sm", state.text)}>
             <span className={cn("font-semibold", state.strong)}>
-              {short > 0 ? "Falta apartar un pago" : "Vas al día"}
+              {short > 0
+                ? "Falta apartar un pago"
+                : debt > 0
+                  ? "Vas al día"
+                  : "No le debes nada a la tarjeta"}
             </span>
             {short > 0
               ? ` · ${money(short)} a la tarjeta`
-              : original > 0 && ` · ya pagaste ${money(paid)} de ${money(original)}`}
+              : debt > 0 && ` · ya pagaste ${money(paid)} de ${money(original)}`}
           </p>
         </section>
 
