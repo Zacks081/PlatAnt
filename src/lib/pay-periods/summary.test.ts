@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  dayMonthLabel,
-  inDaysLabel,
-  nextPayStatus,
-  paidCountLabel,
-  setAsideTotals,
-} from "./summary";
+import { dayMonthLabel, inDaysLabel, nextPayStatus, setAsideTotals } from "./summary";
 
 describe("totales de la quincena", () => {
   it("lo pagado sale de lo apartado; lo que falta es la diferencia", () => {
@@ -65,8 +59,5 @@ describe("próximo pago", () => {
     expect(inDaysLabel(1)).toBe("mañana");
     expect(inDaysLabel(12)).toBe("en 12 días");
     expect(dayMonthLabel({ year: 2026, month: 11, day: 15 })).toBe("15 de noviembre");
-    expect(paidCountLabel(1, 3)).toBe("1 de 3 pagos hechos");
-    expect(paidCountLabel(3, 3)).toBe("Ya están todos pagados");
-    expect(paidCountLabel(0, 0)).toBe("Sin pagos apartados");
   });
 });

@@ -62,6 +62,9 @@ export function periodSpending(input: SpendingInputs) {
     available,
     unassigned,
     remainingDays: Math.max(1, remainingDays),
+    /** En qué día de la quincena va, para «día 7 de 14». */
+    day: elapsedDays,
+    periodDays,
     overdue,
     daily,
     status,

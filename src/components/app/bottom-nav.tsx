@@ -11,15 +11,26 @@ import {
   Landmark,
   Plus,
   Target,
+  Wallet,
   X,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { QUINCENA_PATH } from "@/lib/pay-periods/summary";
 import { cn } from "@/lib/utils";
 
 const focusRing = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+
+const SECTIONS = [
+  { label: "Inicio", icon: House, href: "/" },
+  { label: "Bolsillos", icon: Wallet, href: QUINCENA_PATH },
+];
+
+/** Cada sección ocupa lo que mide su nombre, para que las seis quepan en un celular angosto. */
+const sectionStyle =
+  "flex h-12 flex-auto flex-col items-center justify-center gap-[3px] rounded-full text-[10px] font-semibold";
 
 /** Secciones que todavía no existen: se ven en la barra pero aún no llevan a ningún lado. */
 const UPCOMING = [
@@ -99,27 +110,30 @@ export function BottomNav() {
         className="fixed inset-x-0 bottom-0 z-40 mx-auto flex w-full max-w-md items-center gap-2.5 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
       >
         <div className="flex h-[60px] min-w-0 flex-1 items-center rounded-full bg-secondary px-1.5 shadow-[0_8px_24px_rgb(0_0_0/0.45)]">
-          <Link
-            href="/"
-            aria-current={pathname === "/" ? "page" : undefined}
-            className={cn(
-              "flex h-12 flex-1 flex-col items-center justify-center gap-[3px] rounded-full text-[10px] font-semibold",
-              focusRing,
-              pathname === "/" ? "text-foreground" : "text-[#808a84]",
-            )}
-          >
-            <House aria-hidden="true" className="size-[22px]" strokeWidth={1.8} />
-            Inicio
-          </Link>
+          {SECTIONS.map(({ label, icon: Icon, href }) => {
+            const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  sectionStyle,
+                  focusRing,
+                  active ? "text-foreground" : "text-[#808a84]",
+                )}
+              >
+                <Icon aria-hidden="true" className="size-[22px]" strokeWidth={1.8} />
+                {label}
+              </Link>
+            );
+          })}
           {UPCOMING.map(({ label, icon: Icon }) => (
             <button
               key={label}
               type="button"
               aria-disabled="true"
-              className={cn(
-                "flex h-12 flex-1 cursor-default flex-col items-center justify-center gap-[3px] rounded-full text-[10px] font-semibold text-[#808a84]",
-                focusRing,
-              )}
+              className={cn(sectionStyle, focusRing, "cursor-default text-[#808a84]")}
             >
               <Icon aria-hidden="true" className="size-[22px]" strokeWidth={1.8} />
               {label}

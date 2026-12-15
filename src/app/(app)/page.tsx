@@ -1,32 +1,33 @@
-import { ChevronRight, Settings } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { MovementList } from "@/components/movements/movement-list";
-import {
-  AvailableToday,
-  BudgetPreview,
-  SPENDING_STATE,
-} from "@/components/pay-periods/spending-cards";
+import { AvailableToday, SPENDING_STATE } from "@/components/pay-periods/spending-cards";
 import { Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { Wordmark } from "@/components/wordmark";
 import { buttonVariants } from "@/components/ui/button";
-import { formatIsoDate, todayInTimeZone } from "@/lib/dates";
-import { formatMoney } from "@/lib/money";
-import { onDayLabel } from "@/lib/movements/format";
-import { getBalances, getMovements, openApp } from "@/lib/movements/data";
-import { SETTINGS_PATH } from "@/lib/onboarding/steps";
-import { getPayOverview } from "@/lib/pay-periods/data";
-import { getPeriodSpending } from "@/lib/pay-periods/spending-data";
 import {
-  inDaysLabel,
-  paidCountLabel,
-  PERIOD_WORDS,
-  QUINCENA_PATH,
-} from "@/lib/pay-periods/summary";
+  compareDates,
+  formatIsoDate,
+  parseIsoDate,
+  todayInTimeZone,
+  type CalendarDate,
+} from "@/lib/dates";
+import { formatMoney } from "@/lib/money";
+import { dayLabel, onDayLabel } from "@/lib/movements/format";
+import { getMovements, getReconciliationBalance, openApp } from "@/lib/movements/data";
+import { SETTINGS_PATH } from "@/lib/onboarding/steps";
+import { getPayOverview, type FixedExpenseItem } from "@/lib/pay-periods/data";
+import { getPeriodSpending } from "@/lib/pay-periods/spending-data";
+import { inDaysLabel, QUINCENA_PATH } from "@/lib/pay-periods/summary";
+import { pocketProgress } from "@/lib/pockets/fixed";
 import { POCKET_NOUNS, POCKET_PATHS } from "@/lib/pockets/pockets";
 import { cn } from "@/lib/utils";
 
+/**
+ * Inicio: cuánto tienes (la cifra principal, con el color de cómo vas), cuánto puedes gastar hoy,
+ * los próximos pagos y los últimos movimientos.
+ */
 export default function HomePage() {
   return (
     <Suspense fallback={<ScreenFallback />}>
@@ -37,220 +38,219 @@ export default function HomePage() {
 
 async function Home() {
   const { user, db } = await openApp();
-  const [balances, recent, pay] = await Promise.all([
-    getBalances(db),
+  // Lo que hay de verdad en cada lado, incluida la plata apartada en los bolsillos.
+  const [account, cash, recent, pay] = await Promise.all([
+    getReconciliationBalance(db, "account"),
+    getReconciliationBalance(db, "cash"),
     getMovements(db, undefined, 5),
     getPayOverview(db, user),
   ]);
-  const beforeFirstPay = !pay.period;
   const spending = pay.period
     ? await getPeriodSpending(db, pay.period.id, formatIsoDate(pay.today))
     : null;
-  const balance = beforeFirstPay ? balances.account + balances.cash : spending?.available;
-  const visual = spending ? SPENDING_STATE[spending.status] : null;
+  const state = spending ? SPENDING_STATE[spending.status] : null;
   const money = (amount: number) => formatMoney(amount, { currency: user.currency });
   const pockets = [
-    { kind: "account", label: "Cuenta", amount: balances.account },
-    { kind: "cash", label: "Efectivo", amount: balances.cash },
+    { kind: "account", label: "En la cuenta", amount: account },
+    { kind: "cash", label: "En efectivo", amount: cash },
   ] as const;
   // Un bolsillo puede quedar en negativo: se avisa, pero no se bloquea.
   const negative = pockets.filter((pocket) => pocket.amount < 0);
-  const tiles = [
-    ...pockets.map((pocket) => ({ ...pocket, href: POCKET_PATHS[pocket.kind] })),
-    { kind: "pockets", label: "Bolsillos", amount: null, href: QUINCENA_PATH },
-  ];
+  const nextOn = onDayLabel(formatIsoDate(pay.next.date), pay.today);
 
   return (
     <Screen>
-      <header className="flex min-h-11 items-center justify-between gap-3 pl-1">
-        <Wordmark className="text-xl" />
-        <Link
-          href={SETTINGS_PATH}
-          aria-label="Ajustes"
-          className="flex size-11 items-center justify-center rounded-full bg-secondary text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          <Settings aria-hidden="true" className="size-5" />
-        </Link>
-      </header>
+      <div className="flex flex-col gap-3 text-[15px] leading-[1.35]">
+        <header className="flex items-center justify-between pb-1 pl-2">
+          <Wordmark className="text-[21px]" />
+          <Link
+            href={SETTINGS_PATH}
+            aria-label="Perfil y ajustes"
+            className="flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <span
+              aria-hidden="true"
+              className="flex size-9 items-center justify-center rounded-full bg-secondary text-sm font-semibold"
+            >
+              {user.name.charAt(0).toUpperCase()}
+            </span>
+          </Link>
+        </header>
 
-      <section
-        className={cn(
-          "flex flex-col gap-1 rounded-[28px] border p-5",
-          visual?.style ?? "border-transparent bg-card",
-        )}
-      >
-        <p className="text-muted-foreground">
-          {beforeFirstPay ? "Saldo en cuenta y efectivo" : "Lo que tienes para usar"}
-        </p>
-        <p className="break-words font-display text-[clamp(36px,12vw,52px)] leading-[1.05] font-bold tracking-[-0.03em] tabular-nums">
-          {balance === undefined ? "—" : money(balance)}
-        </p>
-        {visual ? (
-          <p className="mt-1 text-sm text-muted-foreground">
-            <strong className={visual.color}>{visual.title}.</strong>{" "}
-            {spending?.status === "bad"
-              ? "Tus compromisos superan la plata que tienes."
-              : spending?.available === 0
-                ? "Ya se acabó el libre de esta quincena."
-                : spending?.status === "regular"
-                  ? "Vas gastando más rápido de lo previsto."
-                  : "Tu gasto va al ritmo de la quincena."}
-          </p>
-        ) : (
-          <p className="mt-1 text-sm text-muted-foreground">
-            {pay.period
-              ? "El cálculo de la quincena estará disponible al actualizar la base."
-              : "Al registrar tu primer pago, verás el disponible de la quincena."}
-          </p>
-        )}
-        <ul
+        <section
           className={cn(
-            "mt-3.5 grid gap-1.5 border-t border-border pt-2.5",
-            beforeFirstPay ? "grid-cols-2" : "grid-cols-3",
+            "flex flex-col gap-[18px] rounded-[28px] border px-5 pt-[22px] pb-5",
+            state?.card ?? "border-transparent bg-card",
           )}
         >
-          {tiles.map((pocket) => (
-            <li
-              key={pocket.kind}
-              className={cn("min-w-0", beforeFirstPay && pocket.amount === null && "col-span-2")}
-            >
-              <Link
-                href={pocket.href}
-                className={cn(
-                  "flex min-h-11 items-center justify-center rounded-lg text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-secondary",
-                  beforeFirstPay && pocket.amount !== null && "flex-col",
-                )}
-              >
-                <span className="flex items-center">
-                  {pocket.label}
-                  <ChevronRight aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                </span>
-                {beforeFirstPay && pocket.amount !== null && (
+          <div className="flex flex-col gap-1.5">
+            <p className={state?.text ?? "text-muted-foreground"}>Hola, {user.name}. Tienes</p>
+            <p className="font-display text-[clamp(40px,13.3vw,52px)] leading-none font-bold tracking-[-0.03em] tabular-nums">
+              {money(account + cash)}
+            </p>
+            {spending && state && (
+              <p className={cn("mt-1 text-sm", state.text)}>
+                <span className={cn("font-semibold", state.strong)}>
+                  {state.title}
+                  {spending.available < 0 && ` por ${money(-spending.available)}`}
+                </span>{" "}
+                · día {spending.day} de {spending.periodDays}
+              </p>
+            )}
+          </div>
+          <ul className="grid grid-cols-2 gap-2.5">
+            {pockets.map((pocket) => (
+              <li key={pocket.kind} className="min-w-0">
+                {/* Cada uno abre su pantalla, con su saldo, sus movimientos y el cuadre. */}
+                <Link
+                  href={POCKET_PATHS[pocket.kind]}
+                  className="flex min-w-0 flex-col gap-0.5 rounded-[16px] bg-white/7 px-3.5 py-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-white/12"
+                >
+                  <span className={cn("text-[13px]", state?.text ?? "text-muted-foreground")}>
+                    {pocket.label}
+                  </span>
                   <span
                     className={cn(
-                      "max-w-full break-words font-display text-lg font-bold tabular-nums",
+                      "text-[17px] font-semibold tabular-nums",
                       pocket.amount < 0 && "text-gasto",
                     )}
                   >
                     {money(pocket.amount)}
                   </span>
-                )}
-              </Link>
-            </li>
-          ))}
-        </ul>
-        {negative.length > 0 && (
-          <p className="mt-2 text-sm text-muted-foreground">
-            <span className="font-semibold text-gasto">
-              {negative.length > 1
-                ? "Tu cuenta y tu efectivo están en negativo."
-                : `${capitalize(POCKET_NOUNS[negative[0].kind].your)} está en negativo.`}
-            </span>{" "}
-            Seguro falta registrar algo; tócalo para cuadrarlo.
-          </p>
-        )}
-      </section>
-
-      {spending && <AvailableToday spending={spending} money={money} />}
-      {spending && <BudgetPreview spending={spending} money={money} />}
-
-      <PayPeriodCards overview={pay} money={money} title={PERIOD_WORDS[user.payFrequency].title} />
-
-      <section className="flex flex-col gap-2.5">
-        <div className="flex items-center justify-between gap-3 px-1">
-          <h2 className="font-display text-lg font-semibold">Últimos movimientos</h2>
-          {recent.length > 0 && (
-            <Link
-              href="/movimientos"
-              className="flex h-11 items-center rounded-full px-2 text-sm font-semibold text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              Ver todos
-            </Link>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {negative.length > 0 && (
+            <p className={cn("text-sm", state?.text ?? "text-muted-foreground")}>
+              <span className="font-semibold text-gasto">
+                {negative.length > 1
+                  ? "Tu cuenta y tu efectivo están en negativo."
+                  : `${capitalize(POCKET_NOUNS[negative[0].kind].your)} está en negativo.`}
+              </span>{" "}
+              Seguro falta registrar algo; tócalo para cuadrarlo.
+            </p>
           )}
-        </div>
-        {recent.length > 0 ? (
-          <MovementList
-            movements={recent}
-            today={todayInTimeZone(user.timeZone)}
-            currency={user.currency}
-            back="/"
+        </section>
+
+        {spending && (
+          <AvailableToday
+            spending={spending}
+            nextPay={
+              pay.next.days < 0
+                ? ["Esperábamos tu pago", nextOn]
+                : pay.next.days === 0
+                  ? ["Te pagan hoy"]
+                  : [`Te pagan ${nextOn},`, inDaysLabel(pay.next.days)]
+            }
+            money={money}
           />
-        ) : (
-          <p className="rounded-[24px] bg-card p-5 text-muted-foreground">
-            Todavía no has registrado movimientos. Toca el botón + para agregar el primero.
-          </p>
         )}
-      </section>
+
+        {/* Antes del primer pago, o desde PAY_WINDOW_DAYS antes del siguiente. */}
+        {(!pay.period || pay.next.open) && (
+          <section className="flex flex-col gap-3 rounded-[28px] bg-card p-5">
+            <h2 className="font-display text-lg font-semibold">¿Ya te pagaron?</h2>
+            <p className="-mt-1.5 text-muted-foreground">
+              {pay.period
+                ? "Cuando te llegue, regístralo."
+                : `Regístralo para empezar a apartar. Lo esperamos ${nextOn}${pay.next.days > 0 ? `, ${inDaysLabel(pay.next.days)}` : ""}.`}
+            </p>
+            <Link
+              href={`/me-pagaron?volver=${encodeURIComponent("/")}`}
+              className={buttonVariants({ className: "w-full" })}
+            >
+              Me pagaron
+            </Link>
+          </section>
+        )}
+
+        {pay.period && <Upcoming items={pay.items} today={pay.today} money={money} />}
+
+        <section className="flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-3 px-1">
+            <h2 className="font-display text-lg font-semibold">Últimos movimientos</h2>
+            {recent.length > 0 && (
+              <Link
+                href="/movimientos"
+                className="flex h-11 items-center rounded-full px-2 text-sm font-semibold text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                Ver todos
+              </Link>
+            )}
+          </div>
+          {recent.length > 0 ? (
+            <MovementList
+              movements={recent}
+              today={todayInTimeZone(user.timeZone)}
+              currency={user.currency}
+              back="/"
+            />
+          ) : (
+            <p className="rounded-[24px] bg-card p-5 text-muted-foreground">
+              Todavía no has registrado movimientos. Toca el botón + para agregar el primero.
+            </p>
+          )}
+        </section>
+      </div>
     </Screen>
   );
 }
 
 /**
- * La quincena en Inicio. Cerca del próximo pago (desde PAY_WINDOW_DAYS antes) o antes del
- * primero, arriba aparece «¿Ya te pagaron?» con el botón para registrarlo; la tarjeta de la
- * quincena sigue debajo hasta que se registre el pago.
+ * «Lo que viene»: los gastos fijos que faltan por pagar y si ya está apartada su plata. Toda la
+ * tarjeta abre la quincena, donde están los bolsillos.
  */
-function PayPeriodCards({
-  overview: { today, period, pocketTotals, next },
+function Upcoming({
+  items,
+  today,
   money,
-  title,
 }: {
-  overview: Awaited<ReturnType<typeof getPayOverview>>;
+  items: FixedExpenseItem[];
+  today: CalendarDate;
   money: (amount: number) => string;
-  title: string;
 }) {
-  const nextOn = onDayLabel(formatIsoDate(next.date), today);
-  const when =
-    next.days < 0
-      ? `Lo esperábamos ${nextOn}.`
-      : next.days === 0
-        ? "Según tus días de pago, te pagan hoy."
-        : `Te pagan ${nextOn}, ${inDaysLabel(next.days)}.`;
+  const pending = items.filter((item) => item.paidAmount === null);
 
   return (
-    <>
-      {(!period || next.open) && (
-        <section className="flex flex-col gap-3 rounded-[28px] bg-card p-5">
-          <h2 className="font-display text-lg font-semibold">¿Ya te pagaron?</h2>
-          <p className="-mt-1.5 text-muted-foreground">
-            {!period
-              ? `Regístralo para empezar a apartar. Lo esperamos ${nextOn}${next.days > 0 ? `, ${inDaysLabel(next.days)}` : ""}.`
-              : `${when} Cuando te llegue, regístralo.`}
-          </p>
-          <Link
-            href={`/me-pagaron?volver=${encodeURIComponent("/")}`}
-            className={buttonVariants({ className: "w-full" })}
+    <Link
+      href={QUINCENA_PATH}
+      className="flex flex-col gap-3.5 rounded-[28px] bg-card p-5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-secondary"
+    >
+      <h2 className="font-display text-lg font-semibold">Lo que viene</h2>
+      {pending.length === 0 && (
+        <p className="text-muted-foreground">No te falta pagar ningún gasto fijo.</p>
+      )}
+      {pending.slice(0, 3).map((item) => {
+        const overdue = compareDates(parseIsoDate(item.dueOn)!, today) < 0;
+        const { ready, missing } = pocketProgress(item.balance, item.total);
+        const when = dayLabel(item.dueOn, today).toLowerCase();
+        return (
+          <div
+            key={`${item.fixedExpenseId}:${item.dueOn}`}
+            className="flex items-center justify-between gap-3"
           >
-            Me pagaron
-          </Link>
-        </section>
-      )}
-
-      {period && (
-        <Link
-          href={QUINCENA_PATH}
-          className="flex flex-col gap-1 rounded-[28px] bg-card p-5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-secondary"
-        >
-          <span className="flex items-center justify-between gap-3">
-            <span className="font-display text-lg font-semibold">{title}</span>
-            <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
-          </span>
-          <span className="text-muted-foreground">{when}</span>
-          <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-border pt-3">
-            <span className="flex items-center gap-1.5">
-              <span aria-hidden="true" className="size-2 rounded-full bg-apartado" />
-              <span className="text-muted-foreground">En bolsillos</span>
-              <span className="font-display font-bold tabular-nums">
-                {money(pocketTotals.inPockets)}
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="truncate">{item.name}</span>
+              <span className="flex flex-wrap items-center gap-x-[7px] text-[13px] text-muted-foreground">
+                <span className={cn(overdue && "text-gasto")}>
+                  {overdue ? `venció ${when}` : when}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    ready ? "bg-apartado" : "bg-muted-foreground",
+                  )}
+                />
+                {ready ? "ya apartado" : `faltan ${money(missing)}`}
               </span>
-            </span>
-            <span className="text-[13px] text-muted-foreground">
-              · {paidCountLabel(pocketTotals.paidCount, pocketTotals.count)}
-            </span>
-          </span>
-        </Link>
-      )}
-    </>
+            </div>
+            <span className="shrink-0 font-semibold tabular-nums">{money(item.total)}</span>
+          </div>
+        );
+      })}
+    </Link>
   );
 }
 
