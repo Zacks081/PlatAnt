@@ -50,6 +50,8 @@ export function MovementList({
               const toFixed = movement.to_pocket?.kind === "fixed_expense";
               const isPocketMove = isTransfer && (fromFixed || toFixed);
               const isWithdrawal = isTransfer && movement.pockets?.kind === "account";
+              // Un avance: plata prestada que sale de la tarjeta.
+              const isAdvance = isTransfer && movement.pockets?.kind === "credit_card";
               // Lo que registró un cuadre de saldo: no tiene categoría, tiene nombre propio.
               const isReconciliation = !isTransfer && movement.origin === "reconciliation";
               const isPayday = movement.origin === "payday";
@@ -60,22 +62,26 @@ export function MovementList({
                   ? `Apartado ${movement.to_pocket?.name ?? ""}`
                   : `Sacado de ${movement.pockets?.name ?? ""}`
                 : isTransfer
-                  ? isWithdrawal
-                    ? "Retiro"
-                    : "Consignación"
+                  ? isAdvance
+                    ? "Avance"
+                    : isWithdrawal
+                      ? "Retiro"
+                      : "Consignación"
                   : isReconciliation
                     ? reconciliationLabel(kind)
                     : isPayday
                       ? PAYDAY_LABEL
                       : (movement.categories?.name ?? "Sin categoría");
               const installments = movement.installment_plans[0]?.installments_count ?? 1;
-              const where = isTransfer
-                ? `${pocket} → ${pocketLabel(movement.to_pocket)}`
-                : isReconciliation
-                  ? `Cuadre de ${pocket.toLowerCase()}`
-                  : installments > 1
-                    ? `${pocket} · ${installments} cuotas`
-                    : pocket;
+              const where = isAdvance
+                ? `${pocketLabel(movement.to_pocket)} · ${installments} ${installments === 1 ? "cuota" : "cuotas"}`
+                : isTransfer
+                  ? `${pocket} → ${pocketLabel(movement.to_pocket)}`
+                  : isReconciliation
+                    ? `Cuadre de ${pocket.toLowerCase()}`
+                    : installments > 1
+                      ? `${pocket} · ${installments} cuotas`
+                      : pocket;
               return (
                 <li key={movement.id}>
                   <Link
@@ -87,9 +93,11 @@ export function MovementList({
                         isPocketMove
                           ? "bolsillo"
                           : isTransfer
-                            ? isWithdrawal
-                              ? "retiro"
-                              : "consignacion"
+                            ? isAdvance
+                              ? "avance"
+                              : isWithdrawal
+                                ? "retiro"
+                                : "consignacion"
                             : isReconciliation
                               ? "cuadre"
                               : movement.categories?.icon

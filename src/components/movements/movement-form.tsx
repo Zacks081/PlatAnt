@@ -8,12 +8,15 @@ import {
   HeroMoney,
   MoneyRow,
   SelectRow,
+  StepperRow,
   TextRow,
   type Option,
 } from "@/components/forms/fields";
 import { Button } from "@/components/ui/button";
+import { installment } from "@/lib/credit-card/schedule";
 import type { CalendarDate } from "@/lib/dates";
 import { emptyFormState, type FormState } from "@/lib/forms";
+import { formatMoney } from "@/lib/money";
 
 type MovementFormProps = {
   action: (previous: FormState, formData: FormData) => Promise<FormState>;
@@ -24,6 +27,8 @@ type MovementFormProps = {
   pockets: Option[];
   /** El bolsillo de la tarjeta: al elegirlo se pregunta a cuántas cuotas. */
   cardPocketId: string | null;
+  /** El interés mensual de la tarjeta, en porcentaje, y si es el estimado. */
+  cardRate: { monthly: number; estimated: boolean } | null;
   today: CalendarDate;
   /** Primera fecha que se puede elegir. */
   minDate: CalendarDate;
@@ -47,6 +52,7 @@ export function MovementForm({
   otherCategoryId,
   pockets,
   cardPocketId,
+  cardRate,
   today,
   minDate,
   initial,
@@ -60,6 +66,10 @@ export function MovementForm({
   const [pocketId, setPocketId] = useState(value("pocketId", initial.pocketId));
   const isExpense = kind === "expense";
   const isCard = isExpense && cardPocketId !== null && pocketId === cardPocketId;
+  const [amount, setAmount] = useState<number | null>(initial.amount ?? null);
+  const [installments, setInstallments] = useState(
+    value("installments", initial.installments ?? 1),
+  );
 
   return (
     <form action={formAction} noValidate className="flex flex-1 flex-col gap-5">
@@ -69,6 +79,7 @@ export function MovementForm({
         tone={isExpense ? "gasto" : "libre"}
         defaultValue={value("amount", initial.amount)}
         error={errors.amount}
+        onValueChange={setAmount}
         autoFocus={autoFocus}
       />
       <FieldCard>
@@ -101,13 +112,13 @@ export function MovementForm({
           error={errors.pocketId}
         />
         {isCard ? (
-          <TextRow
+          <StepperRow
             name="installments"
             label="Cuotas"
-            placeholder="1"
-            inputMode="numeric"
-            maxLength={3}
-            defaultValue={value("installments", initial.installments ?? 1)}
+            value={installments}
+            onChange={setInstallments}
+            min={1}
+            max={120}
             error={errors.installments}
           />
         ) : (
@@ -132,8 +143,7 @@ export function MovementForm({
       </FieldCard>
       {isCard && (
         <p className="px-1 text-[13px] text-muted-foreground">
-          Con 1 cuota la pagas completa en el próximo extracto, sin intereses. Con más cuotas, la
-          tarjeta te cobra interés cada mes.
+          {installmentsHint(amount, Number(installments) || 1, cardRate)}
         </p>
       )}
 
@@ -147,6 +157,23 @@ export function MovementForm({
       </div>
     </form>
   );
+}
+
+/** Cuánto queda cada cuota de una compra con tarjeta, en palabras. */
+function installmentsHint(
+  amount: number | null,
+  count: number,
+  rate: { monthly: number; estimated: boolean } | null,
+): string {
+  if (count === 1) {
+    return "Con 1 cuota la pagas completa en el próximo pago de la tarjeta, sin intereses. Se aparta desde tu próxima quincena.";
+  }
+  const monthly = rate?.monthly ?? 0;
+  const first = amount
+    ? installment({ kind: "purchase", principal: amount, installmentsCount: count }, 1, monthly)
+    : null;
+  const interest = `${monthly} %${rate?.estimated ? " estimado" : ""}`;
+  return `${first ? `La primera cuota es de unos ${formatMoney(first)} y van bajando` : "Cada cuota es una parte de la compra"}, con el interés de la tarjeta (${interest} al mes). Se apartan solas desde tu próxima quincena.`;
 }
 
 type TransferFormProps = {

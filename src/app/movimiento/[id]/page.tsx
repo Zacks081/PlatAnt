@@ -4,11 +4,13 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 
+import { AdvanceForm } from "@/components/credit-card/advance-form";
 import { ConfirmDelete } from "@/components/movements/confirm-delete";
 import { MovementForm, TransferForm } from "@/components/movements/movement-form";
 import { ItemHeader, Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { PaydayForm } from "@/components/pay-periods/payday-form";
 import { buttonVariants } from "@/components/ui/button";
+import { ADVANCE_POCKETS } from "@/lib/credit-card/paths";
 import { formatMoney } from "@/lib/money";
 import { getMovement, getTransferFee, openApp, type MovementRow } from "@/lib/movements/data";
 import { dayLabel, PAYDAY_LABEL, POCKET_LABELS } from "@/lib/movements/format";
@@ -23,7 +25,7 @@ import { cn } from "@/lib/utils";
 import { addDays, todayInTimeZone, type CalendarDate } from "@/lib/dates";
 
 import { deletePay, updatePay } from "../../(app)/quincena/actions";
-import { deleteMovement, saveMovement, saveTransfer } from "../../movimientos/actions";
+import { deleteMovement, saveAdvance, saveMovement, saveTransfer } from "../../movimientos/actions";
 
 export const metadata: Metadata = { title: "Movimiento" };
 
@@ -59,6 +61,43 @@ async function Movement({ params, searchParams }: Props) {
         today={todayInTimeZone(user.timeZone)}
         currency={user.currency}
       />
+    );
+  }
+
+  // Un avance de la tarjeta: se corrige con su formulario; el bolsillo donde entró no cambia.
+  if (movement.kind === "transfer" && movement.pockets?.kind === "credit_card") {
+    const form = await movementFormData(db, user, "expense");
+    if (!form.cardRate) notFound();
+    return (
+      <Screen>
+        <ItemHeader
+          backHref={back}
+          title="Avance"
+          action={
+            <ConfirmDelete
+              action={deleteMovement.bind(null, movement.id, back)}
+              title="¿Borrar este avance?"
+              description="Se quita del historial con sus cuotas, y la plata y la deuda vuelven a como estaban. No se puede deshacer."
+            />
+          }
+        />
+        <AdvanceForm
+          action={saveAdvance.bind(null, movement.id, back)}
+          pockets={ADVANCE_POCKETS}
+          editing
+          rate={form.cardRate}
+          currency={user.currency}
+          today={form.today}
+          minDate={form.minDate}
+          initial={{
+            amount: movement.amount,
+            pocket: movement.to_pocket?.kind === "cash" ? "cash" : "account",
+            installments: movement.installment_plans[0]?.installments_count ?? 1,
+            date: movement.occurred_on,
+          }}
+          autoFocus={false}
+        />
+      </Screen>
     );
   }
 
@@ -222,6 +261,7 @@ async function Movement({ params, searchParams }: Props) {
         otherCategoryId={form.otherCategoryId}
         pockets={form.pockets}
         cardPocketId={form.cardPocketId}
+        cardRate={form.cardRate}
         today={form.today}
         minDate={form.minDate}
         initial={{

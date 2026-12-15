@@ -32,7 +32,7 @@ async function Closing({ params }: Props) {
   if (!z.uuid().safeParse(id).success) notFound();
   const { db, user } = await openApp();
   const today = todayInTimeZone(user.timeZone);
-  const spending = await getPeriodSpending(db, id, formatIsoDate(today));
+  const spending = await getPeriodSpending(db, user, id, formatIsoDate(today));
   if (!spending?.nextStart) notFound();
   const older = await getPreviousPeriod(db, id);
   const money = (value: number) => formatMoney(value, { currency: user.currency });
@@ -57,6 +57,7 @@ async function Closing({ params }: Props) {
             ["Pagaste en gastos fijos", spending.fixedPaid],
             ["Saldo protegido", spending.protected],
             ["Compromisos por cubrir", spending.missing],
+            ["Apartado para la tarjeta", spending.card],
             ["Sin registrar", spending.reconciled],
           ].map(([label, value]) => (
             <div key={label} className="flex justify-between gap-2">

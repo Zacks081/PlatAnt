@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  CreditCard,
   Baby,
   Banknote,
   Beer,
@@ -79,6 +80,7 @@ const TRANSFER_ICONS: Record<string, LucideIcon> = {
   consignacion: ArrowLeftRight,
   cuadre: Scale,
   bolsillo: Wallet,
+  avance: CreditCard,
 };
 
 /** Ícono de una categoría dentro de un círculo. Si la clave no existe, usa «otros». */

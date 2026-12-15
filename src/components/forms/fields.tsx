@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, ChevronLeft } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, Minus, Plus } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 
 import { Sheet } from "@/components/forms/sheet";
@@ -287,14 +287,24 @@ type HeroMoneyProps = {
   /** Qué valor es; lo lee el lector de pantalla. */
   label: string;
   defaultValue?: string | number | null;
-  /** Verde si es plata a favor, coral si es plata que sale, blanco si solo cambia de lugar. */
-  tone: "libre" | "gasto" | "neutral";
+  /**
+   * Verde si es plata a favor, coral si es plata que sale, ámbar si es plata comprometida
+   * (prestada) y blanco si solo cambia de lugar.
+   */
+  tone: "libre" | "gasto" | "apartado" | "neutral";
   error?: string;
   /** Avisa el monto cada vez que cambia, para cálculos en vivo. */
   onValueChange?: (amount: number | null) => void;
   /** Abre el teclado numérico apenas carga la pantalla. */
   autoFocus?: boolean;
 };
+
+const TONE_TEXT = {
+  libre: "text-libre",
+  gasto: "text-gasto",
+  apartado: "text-apartado",
+  neutral: "text-foreground",
+} as const;
 
 /** El valor principal de una pantalla: grande, arriba y con el teclado numérico. */
 export function HeroMoney({
@@ -319,13 +329,7 @@ export function HeroMoney({
         className="flex min-h-[72px] max-w-full cursor-text items-center justify-center gap-2 font-display leading-none font-bold tracking-[-0.03em]"
       >
         <span className="sr-only">{label}</span>
-        <span
-          aria-hidden="true"
-          className={cn(
-            "text-[38px]",
-            tone === "libre" ? "text-libre" : tone === "gasto" ? "text-gasto" : "text-foreground",
-          )}
-        >
+        <span aria-hidden="true" className={cn("text-[38px]", TONE_TEXT[tone])}>
           $
         </span>
         <AutoSizeInput
@@ -342,7 +346,9 @@ export function HeroMoney({
               ? "caret-libre"
               : tone === "gasto"
                 ? "caret-gasto"
-                : "caret-foreground",
+                : tone === "apartado"
+                  ? "caret-apartado"
+                  : "caret-foreground",
           )}
         />
       </label>
@@ -699,6 +705,64 @@ export function DateRow({
           </div>
         )}
       </Sheet>
+    </Row>
+  );
+}
+
+type StepperRowProps = {
+  name: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  min: number;
+  max: number;
+  error?: string;
+};
+
+/** Fila para un número pequeño, como las cuotas: se sube y se baja con − y +, o se escribe. */
+export function StepperRow({ name, label, value, onChange, min, max, error }: StepperRowProps) {
+  const id = useId();
+  const current = Number(value) || min;
+  const step = (delta: number) => onChange(String(Math.min(max, Math.max(min, current + delta))));
+  const buttonClass = cn(
+    "flex size-9 shrink-0 items-center justify-center rounded-full bg-border disabled:opacity-40",
+    focusRing,
+  );
+  return (
+    <Row label={label} htmlFor={id} errorId={`${id}-error`} error={error}>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          aria-label={`${label}: uno menos`}
+          disabled={current <= min}
+          onClick={() => step(-1)}
+          className={buttonClass}
+        >
+          <Minus aria-hidden="true" className="size-4" strokeWidth={2.2} />
+        </button>
+        <input
+          id={id}
+          name={name}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={3}
+          value={value}
+          onChange={(event) => onChange(event.target.value.replace(/\D/g, ""))}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+          className="h-11 w-10 bg-transparent text-center font-semibold tabular-nums outline-none"
+        />
+        <button
+          type="button"
+          aria-label={`${label}: uno más`}
+          disabled={current >= max}
+          onClick={() => step(1)}
+          className={buttonClass}
+        >
+          <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
+        </button>
+      </div>
     </Row>
   );
 }

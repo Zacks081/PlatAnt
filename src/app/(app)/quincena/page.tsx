@@ -45,7 +45,7 @@ async function PayPeriod() {
   );
   const [spending, categories] = period
     ? await Promise.all([
-        getPeriodSpending(db, period.id, formatIsoDate(today)),
+        getPeriodSpending(db, user, period.id, formatIsoDate(today)),
         getCategories(db, "expense"),
       ])
     : ([null, []] as const);
