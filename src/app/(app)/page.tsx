@@ -6,8 +6,8 @@ import { AvailableToday, SPENDING_STATE } from "@/components/pay-periods/spendin
 import { Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { Wordmark } from "@/components/wordmark";
 import { buttonVariants } from "@/components/ui/button";
-import { cardStatus, getCardData } from "@/lib/credit-card/data";
-import { cardSetAside } from "@/lib/credit-card/schedule";
+import { chargeCardFixedExpenses, getCardData } from "@/lib/credit-card/data";
+import { cardSetAside, cardStatus } from "@/lib/credit-card/schedule";
 import {
   compareDates,
   formatIsoDate,
@@ -40,6 +40,7 @@ export default function HomePage() {
 
 async function Home() {
   const { user, db } = await openApp();
+  await chargeCardFixedExpenses(db);
   // Lo que hay de verdad en cada lado, incluida la plata apartada en los bolsillos.
   const [account, cash, recent, pay, card] = await Promise.all([
     getReconciliationBalance(db, "account"),

@@ -107,6 +107,7 @@ export const fixedExpenseSchema = z.object({
   newCategory: z.string().trim().max(40, "Puede tener máximo 40 caracteres."),
   dueDay: dayOfMonth("Elige el día de pago."),
   split: z.enum(["first", "second", "half"], { error: "Elige de qué quincena sale." }),
+  paidWith: z.enum(["account", "credit_card"], { error: "Elige con qué se paga." }),
 });
 
 /** Tasa mensual en porcentaje. Acepta coma o punto; vacío significa «no la sé». */
@@ -132,19 +133,17 @@ export const cardSchema = z.object({
 });
 
 /**
- * Algo que se debe o se paga con la tarjeta: una compra o un avance a cuotas, o un plan
- * mensual (un cobro que se repite cada mes, sin fecha de fin).
+ * Algo que se debe en la tarjeta: una compra o un avance a cuotas. Lo que se cobra cada mes
+ * es un gasto fijo que se paga con la tarjeta.
  */
 export const planSchema = z
   .object({
     principal: money("Escribe el valor."),
     name: name("Ponle un nombre."),
-    kind: z.enum(["purchase", "advance", "subscription"], { error: "Elige qué fue." }),
-    // Un plan mensual no tiene cuotas.
+    kind: z.enum(["purchase", "advance"], { error: "Elige qué fue." }),
     installmentsCount: z.string(),
   })
   .transform((data, context) => {
-    if (data.kind === "subscription") return { ...data, installmentsCount: 1 };
     const parsed = count("Escribe cuántas cuotas faltan (1 a 120).", 120).safeParse(
       data.installmentsCount,
     );

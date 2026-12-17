@@ -239,14 +239,15 @@ describe("cuadre de saldo", () => {
     expect((await balances()).account).toBe(1_000_000);
   });
 
-  it("no acepta un saldo negativo ni la tarjeta", async () => {
+  it("no acepta un saldo negativo ni una tarjeta que no existe", async () => {
     expect((await reconcile("account", -1)).error?.code).toBe("23514");
+    // La tarjeta se cuadra en card.test.ts; Ana no tiene tarjeta.
     const { error } = await ana.client.rpc("reconcile_pocket", {
       p_kind: "credit_card",
       p_expected: 0,
       p_actual: 0,
     });
-    expect(error?.code).toBe("23514");
+    expect(error?.code).toBe("P0002");
   });
 
   it("cada usuario cuadra solo sus bolsillos", async () => {

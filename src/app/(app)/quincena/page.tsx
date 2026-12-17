@@ -9,6 +9,7 @@ import { BudgetLines } from "@/components/pay-periods/spending-cards";
 import { Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { compareDates, formatIsoDate, parseIsoDate, type CalendarDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
+import { chargeCardFixedExpenses } from "@/lib/credit-card/data";
 import { getCategories, openApp } from "@/lib/movements/data";
 import { dayLabel, onDayLabel } from "@/lib/movements/format";
 import { stepPath } from "@/lib/onboarding/steps";
@@ -39,6 +40,7 @@ export default function PayPeriodPage() {
 
 async function PayPeriod() {
   const { user, db } = await openApp();
+  await chargeCardFixedExpenses(db);
   const { today, period, previousPeriod, items, pocketTotals, next } = await getPayOverview(
     db,
     user,

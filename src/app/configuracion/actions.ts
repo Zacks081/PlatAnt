@@ -134,7 +134,7 @@ export async function saveFixedExpense(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const { db } = await openStep(3);
+  const { user, db } = await openStep(3);
   const values = readForm(formData, [
     "amount",
     "name",
@@ -142,6 +142,7 @@ export async function saveFixedExpense(
     "newCategory",
     "dueDay",
     "split",
+    "paidWith",
   ]);
 
   const parsed = fixedExpenseSchema.safeParse(values);
@@ -150,12 +151,25 @@ export async function saveFixedExpense(
   const categoryId = await resolveCategory(db, parsed.data.categoryId, parsed.data.newCategory);
   if (!categoryId) return { ...SAVE_ERROR, values };
 
+  // Con tarjeta, el cobro automático empieza el día en que se pasó a la tarjeta.
+  let cardFrom: string | null = null;
+  if (parsed.data.paidWith === "credit_card") {
+    const { data: current } = id
+      ? await db
+          .from("fixed_expenses")
+          .select("card_from")
+          .eq("id", idSchema.parse(id))
+          .maybeSingle()
+      : { data: null };
+    cardFrom = current?.card_from ?? formatIsoDate(todayInTimeZone(user.timeZone));
+  }
   const row = {
     name: parsed.data.name,
     amount: parsed.data.amount,
     due_day: parsed.data.dueDay,
     category_id: categoryId,
     split: parsed.data.split,
+    card_from: cardFrom,
   };
   const { error } = id
     ? await db.from("fixed_expenses").update(row).eq("id", idSchema.parse(id))

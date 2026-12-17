@@ -5,12 +5,17 @@ import { Suspense } from "react";
 import { Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { SPENDING_STATE } from "@/components/pay-periods/spending-cards";
 import { buttonVariants } from "@/components/ui/button";
-import { cardStatus, getCardData } from "@/lib/credit-card/data";
-import { ADVANCE_PATH, DEBTS_PATH } from "@/lib/credit-card/paths";
-import { cardSetAside, type CardItemStatus } from "@/lib/credit-card/schedule";
+import { chargeCardFixedExpenses, getCardData } from "@/lib/credit-card/data";
+import {
+  ADVANCE_PATH,
+  CARD_PAY_PATH,
+  CARD_RECONCILE_PATH,
+  DEBTS_PATH,
+} from "@/lib/credit-card/paths";
+import { cardSetAside, cardStatus, type CardItemStatus } from "@/lib/credit-card/schedule";
 import { compareDates, formatIsoDate, todayInTimeZone, type CalendarDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { getBalances, openApp } from "@/lib/movements/data";
+import { openApp } from "@/lib/movements/data";
 import { onDayLabel } from "@/lib/movements/format";
 import { stepPath } from "@/lib/onboarding/steps";
 import { getCurrentPeriod } from "@/lib/pay-periods/data";
@@ -31,11 +36,8 @@ export default function DebtsPage() {
 async function Debts() {
   const { user, db } = await openApp();
   const today = todayInTimeZone(user.timeZone);
-  const [card, balances, period] = await Promise.all([
-    getCardData(db, user.timeZone),
-    getBalances(db),
-    getCurrentPeriod(db),
-  ]);
+  await chargeCardFixedExpenses(db);
+  const [card, period] = await Promise.all([getCardData(db, user.timeZone), getCurrentPeriod(db)]);
   const money = (amount: number) => formatMoney(amount, { currency: user.currency });
 
   if (!card) {
@@ -59,20 +61,19 @@ async function Debts() {
     ? await getPeriodSpending(db, user, period.id, formatIsoDate(today), card)
     : null;
   const { items, next } = cardStatus(card, today);
-  const debt = balances.cardDebt ?? 0;
+  const debt = card.debt;
   // Lo pagado sale de la deuda real, para que cuadre con la cifra grande. El total solo suma lo
   // que aún se está pagando: lo ya terminado sale de la cuenta.
   const original = Math.max(
     debt,
-    items
-      .filter((item) => item.kind !== "subscription")
-      .reduce((total, item) => total + item.principal, 0),
+    items.reduce((total, item) => total + item.principal, 0),
   );
   const paid = original - debt;
   const setAside = next && spending ? cardSetAside(spending, next.amount) : null;
   // Falta apartar cuando la plata no alcanza para lo que la quincena ya debía guardar.
   const short = spending ? Math.min(spending.card, Math.max(0, -spending.available)) : 0;
-  const state = SPENDING_STATE[short > 0 ? "regular" : "good"];
+  const late = next?.late ?? 0;
+  const state = SPENDING_STATE[late > 0 ? "bad" : short > 0 ? "regular" : "good"];
   const sorted = items.toSorted(
     (a, b) => compareDates(a.next!.dueOn, b.next!.dueOn) || a.name.localeCompare(b.name),
   );
@@ -94,22 +95,29 @@ async function Debts() {
               className="mt-3 h-2 rounded-full bg-white/10"
             >
               <div
-                className={cn("h-2 rounded-full", short > 0 ? "bg-apartado" : "bg-libre")}
+                className={cn(
+                  "h-2 rounded-full",
+                  late > 0 ? "bg-gasto" : short > 0 ? "bg-apartado" : "bg-libre",
+                )}
                 style={{ width: `${Math.min(100, (paid / original) * 100)}%` }}
               />
             </div>
           )}
           <p className={cn("mt-2 text-sm", state.text)}>
             <span className={cn("font-semibold", state.strong)}>
-              {short > 0
-                ? "Falta apartar un pago"
-                : debt > 0
-                  ? "Vas al día"
-                  : "No le debes nada a la tarjeta"}
+              {late > 0
+                ? "Tienes un pago atrasado"
+                : short > 0
+                  ? "Falta apartar un pago"
+                  : debt > 0
+                    ? "Vas al día"
+                    : "No le debes nada a la tarjeta"}
             </span>
-            {short > 0
-              ? ` · ${money(short)} a la tarjeta`
-              : debt > 0 && ` · ya pagaste ${money(paid)} de ${money(original)}`}
+            {late > 0
+              ? ` · ${money(late)} ya venció`
+              : short > 0
+                ? ` · ${money(short)} a la tarjeta`
+                : debt > 0 && ` · ya pagaste ${money(paid)} de ${money(original)}`}
           </p>
         </section>
 
@@ -121,7 +129,9 @@ async function Debts() {
             </div>
             {next ? (
               <p className="flex flex-wrap items-center gap-x-[7px] text-[13px] text-muted-foreground">
-                Pagas {money(next.amount)} {onDayLabel(formatIsoDate(next.dueOn), today)}
+                {compareDates(next.dueOn, today) < 0
+                  ? `Debes pagar ${money(next.amount)} ya`
+                  : `Pagas ${money(next.amount)} ${onDayLabel(formatIsoDate(next.dueOn), today)}`}
                 {setAside && (
                   <>
                     <span
@@ -148,13 +158,30 @@ async function Debts() {
             <CardItemRow key={item.id} item={item} today={today} money={money} />
           ))}
 
-          <div className="-mt-1 flex justify-center">
+          {debt > 0 && (
             <Link
-              href={`${ADVANCE_PATH}?volver=${encodeURIComponent(DEBTS_PATH)}`}
-              className="flex h-11 items-center rounded-full px-3 text-sm font-semibold text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              href={CARD_PAY_PATH}
+              className={cn(buttonVariants({ variant: "outline" }), "w-full")}
             >
-              Registrar un avance
+              Pagar la tarjeta
             </Link>
+          )}
+          <div className="-mt-1.5 flex justify-center gap-1">
+            {[
+              {
+                href: `${ADVANCE_PATH}?volver=${encodeURIComponent(DEBTS_PATH)}`,
+                label: "Registrar un avance",
+              },
+              { href: CARD_RECONCILE_PATH, label: "Cuadrar con el banco" },
+            ].map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="flex h-11 items-center rounded-full px-2.5 text-sm font-semibold whitespace-nowrap text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                {link.label}
+              </Link>
+            ))}
           </div>
         </section>
 
@@ -181,7 +208,7 @@ function Title() {
   );
 }
 
-/** Una compra, un avance o un plan mensual de la tarjeta, con su próxima cuota. */
+/** Una compra, un avance o un cobro de la tarjeta, con su próxima cuota. */
 function CardItemRow({
   item,
   today,
@@ -193,10 +220,10 @@ function CardItemRow({
 }) {
   const next = item.next!;
   const when = onDayLabel(formatIsoDate(next.dueOn), today);
-  const multiple = item.kind !== "subscription" && item.installmentsCount > 1;
+  const multiple = item.installmentsCount > 1;
   const detail =
-    item.kind === "subscription"
-      ? `Cada mes · ${money(next.amount)} ${when}`
+    item.late > 0
+      ? `Venció ${when} · faltan ${money(item.late)}`
       : multiple
         ? `Cuota ${next.number} de ${item.installmentsCount} · ${money(next.amount)} al mes`
         : `1 cuota · la pagas ${when}`;
@@ -205,7 +232,11 @@ function CardItemRow({
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="truncate">{item.name}</span>
-          <span className="text-[13px] text-muted-foreground">{detail}</span>
+          <span
+            className={cn("text-[13px]", item.late > 0 ? "text-gasto" : "text-muted-foreground")}
+          >
+            {detail}
+          </span>
         </div>
         <span className="shrink-0 font-semibold tabular-nums">{money(item.remaining)}</span>
       </div>

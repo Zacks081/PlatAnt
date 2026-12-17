@@ -96,7 +96,7 @@ export async function getFixedExpenses(db: Supabase) {
   return many(
     await db
       .from("fixed_expenses")
-      .select("id, name, amount, due_day, split, category_id")
+      .select("id, name, amount, due_day, split, category_id, card_from")
       .eq("active", true)
       .order("due_day")
       .order("name"),

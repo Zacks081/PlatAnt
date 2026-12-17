@@ -40,10 +40,13 @@ async function FixedExpenses() {
         items={expenses.map((expense) => ({
           href: `${stepPath(3)}/${expense.id}`,
           name: expense.name,
-          detail:
-            user.payFrequency === "biweekly"
-              ? `Día ${expense.due_day} · ${SPLIT_LABELS[expense.split]}`
-              : `Día ${expense.due_day}`,
+          detail: [
+            `Día ${expense.due_day}`,
+            user.payFrequency === "biweekly" ? SPLIT_LABELS[expense.split] : null,
+            expense.card_from ? "Con tarjeta" : null,
+          ]
+            .filter(Boolean)
+            .join(" · "),
           amount: money(expense.amount),
         }))}
       />

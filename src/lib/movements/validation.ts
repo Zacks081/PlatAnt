@@ -55,6 +55,11 @@ export const advanceSchema = movementSchema.pick({ amount: true, date: true }).e
     .max(120, "Escribe a cuántas cuotas (1 a 120)."),
 });
 
+/** Pago de la tarjeta: cuánto, de dónde salió y cuándo. */
+export const cardPaymentSchema = movementSchema
+  .pick({ amount: true, date: true })
+  .extend({ pocket: z.enum(["account", "cash"], "Elige de dónde salió.") });
+
 /** Apartar, sacar o pagar desde el bolsillo de un gasto fijo: el valor y la fecha. */
 export const pocketMoneySchema = movementSchema.pick({ amount: true, date: true });
 

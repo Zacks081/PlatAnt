@@ -5,12 +5,13 @@ import { Suspense } from "react";
 import { z } from "zod";
 
 import { AdvanceForm } from "@/components/credit-card/advance-form";
+import { CardPaymentForm } from "@/components/credit-card/payment-form";
 import { ConfirmDelete } from "@/components/movements/confirm-delete";
 import { MovementForm, TransferForm } from "@/components/movements/movement-form";
 import { ItemHeader, Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { PaydayForm } from "@/components/pay-periods/payday-form";
 import { buttonVariants } from "@/components/ui/button";
-import { ADVANCE_POCKETS } from "@/lib/credit-card/paths";
+import { ADVANCE_POCKETS, DEBTS_PATH } from "@/lib/credit-card/paths";
 import { formatMoney } from "@/lib/money";
 import { getMovement, getTransferFee, openApp, type MovementRow } from "@/lib/movements/data";
 import { dayLabel, PAYDAY_LABEL, POCKET_LABELS } from "@/lib/movements/format";
@@ -20,12 +21,18 @@ import { getRecentPeriods } from "@/lib/pay-periods/data";
 import { instanceFromRow } from "@/lib/pay-periods/schedule";
 import { payOptionLabel } from "@/lib/pay-periods/summary";
 import { fixedPocketPath } from "@/lib/pockets/fixed";
-import { reconciliationLabel } from "@/lib/pockets/pockets";
+import { cardReconciliationLabel, reconciliationLabel } from "@/lib/pockets/pockets";
 import { cn } from "@/lib/utils";
 import { addDays, todayInTimeZone, type CalendarDate } from "@/lib/dates";
 
 import { deletePay, updatePay } from "../../(app)/quincena/actions";
-import { deleteMovement, saveAdvance, saveMovement, saveTransfer } from "../../movimientos/actions";
+import {
+  deleteMovement,
+  saveAdvance,
+  saveCardPayment,
+  saveMovement,
+  saveTransfer,
+} from "../../movimientos/actions";
 
 export const metadata: Metadata = { title: "Movimiento" };
 
@@ -60,6 +67,62 @@ async function Movement({ params, searchParams }: Props) {
         back={back}
         today={todayInTimeZone(user.timeZone)}
         currency={user.currency}
+      />
+    );
+  }
+
+  // Un pago de la tarjeta: se corrige con su formulario.
+  if (movement.kind === "transfer" && movement.to_pocket?.kind === "credit_card") {
+    const today = todayInTimeZone(user.timeZone);
+    return (
+      <Screen>
+        <ItemHeader
+          backHref={back}
+          title="Pago de tarjeta"
+          action={
+            <ConfirmDelete
+              action={deleteMovement.bind(null, movement.id, back)}
+              title="¿Borrar este pago?"
+              description="Se quita del historial: la plata vuelve y la deuda de la tarjeta sube otra vez. No se puede deshacer."
+            />
+          }
+        />
+        <CardPaymentForm
+          action={saveCardPayment.bind(null, movement.id, back)}
+          pockets={ADVANCE_POCKETS}
+          shortcuts={null}
+          setAside={false}
+          currency={user.currency}
+          today={today}
+          minDate={addDays(today, -62)}
+          initial={{
+            amount: movement.amount,
+            pocket: movement.pockets?.kind === "cash" ? "cash" : "account",
+            date: movement.occurred_on,
+          }}
+          autoFocus={false}
+        />
+      </Screen>
+    );
+  }
+
+  // El cobro de un gasto fijo que se paga con la tarjeta: lo anota la app sola, no se edita.
+  if (
+    movement.kind === "transfer" &&
+    movement.pockets?.kind === "credit_card" &&
+    movement.installment_plans.length === 0
+  ) {
+    return (
+      <AutomaticDetail
+        title={`${movement.description ?? "Gasto fijo"} con la tarjeta`}
+        back={back}
+        rows={[
+          ["Valor", formatMoney(movement.amount, { currency: user.currency })],
+          ["Sale de", "Tarjeta"],
+          ["Fecha", dayLabel(movement.occurred_on, todayInTimeZone(user.timeZone))],
+        ]}
+        note="Lo anotó la app el día del cobro: la tarjeta pagó el gasto fijo y la deuda subió. Lo que tenías apartado en su bolsillo pasó a la cuota de la tarjeta. Si el banco cobró otro valor, cuadra la tarjeta."
+        link={{ href: DEBTS_PATH, label: "Ver la tarjeta" }}
       />
     );
   }
@@ -199,7 +262,10 @@ async function Movement({ params, searchParams }: Props) {
 
   // Lo que registró un cuadre no se edita: si estuvo mal, se borra y se cuadra de nuevo.
   if (movement.origin === "reconciliation") {
-    const label = reconciliationLabel(movement.kind);
+    const onCard = movement.pockets?.kind === "credit_card";
+    const label = onCard
+      ? cardReconciliationLabel(movement.kind)
+      : reconciliationLabel(movement.kind);
     const pocket = POCKET_LABELS[movement.pockets?.kind ?? ""] ?? "";
     const rows = [
       ["Valor", formatMoney(movement.amount, { currency: user.currency })],
@@ -228,9 +294,13 @@ async function Movement({ params, searchParams }: Props) {
           ))}
         </dl>
         <p className="px-1 text-[13px] text-muted-foreground">
-          {movement.kind === "expense"
-            ? "Lo registró el cuadre de saldo: tenías menos plata de la que la app calculaba."
-            : "Lo registró el cuadre de saldo: tenías más plata de la que la app calculaba."}{" "}
+          {onCard
+            ? movement.kind === "expense"
+              ? "Lo registró el cuadre de la tarjeta: el banco decía que debías más de lo que la app calculaba."
+              : "Lo registró el cuadre de la tarjeta: el banco decía que debías menos de lo que la app calculaba."
+            : movement.kind === "expense"
+              ? "Lo registró el cuadre de saldo: tenías menos plata de la que la app calculaba."
+              : "Lo registró el cuadre de saldo: tenías más plata de la que la app calculaba."}{" "}
           No se edita; si estuvo mal, bórralo y vuelve a cuadrar.
         </p>
       </Screen>
@@ -297,7 +367,9 @@ function PocketMovementDetail({
   currency: string;
 }) {
   const isPayment = movement.kind === "expense";
-  const isAutomatic = movement.origin === "set_aside";
+  // El pago que anotó la tarjeta cuelga de su cobro: se maneja desde la tarjeta.
+  const byCard = isPayment && movement.parent_id !== null;
+  const isAutomatic = movement.origin === "set_aside" || byCard;
   const label = (kind: string | undefined, name: string | undefined) =>
     kind === "fixed_expense" ? `Bolsillo ${name ?? ""}` : (POCKET_LABELS[kind ?? ""] ?? "");
   const title = isPayment
@@ -348,8 +420,9 @@ function PocketMovementDetail({
       </dl>
       {isAutomatic && (
         <p className="px-1 text-[13px] text-muted-foreground">
-          Lo apartó la quincena al registrar el pago. Para devolverlo a la cuenta, usa «Sacar» en el
-          bolsillo.
+          {byCard
+            ? "Lo pagó la tarjeta el día del cobro: la app lo anotó sola y la plata del bolsillo pasó a la cuota de la tarjeta."
+            : "Lo apartó la quincena al registrar el pago. Para devolverlo a la cuenta, usa «Sacar» en el bolsillo."}
         </p>
       )}
       {pocket.fixed_expense_id && (
@@ -360,6 +433,42 @@ function PocketMovementDetail({
           Ver bolsillo
         </Link>
       )}
+    </Screen>
+  );
+}
+
+/** Un movimiento que anotó la app sola: se ve, pero no se edita ni se borra. */
+function AutomaticDetail({
+  title,
+  back,
+  rows,
+  note,
+  link,
+}: {
+  title: string;
+  back: string;
+  rows: string[][];
+  note: string;
+  link: { href: string; label: string };
+}) {
+  return (
+    <Screen>
+      <ItemHeader backHref={back} title={title} />
+      <dl className="flex flex-col divide-y divide-border rounded-[24px] bg-card px-5">
+        {rows.map(([term, detail]) => (
+          <div key={term} className="flex min-h-14 items-center justify-between gap-3">
+            <dt className="text-muted-foreground">{term}</dt>
+            <dd className="min-w-0 truncate font-semibold tabular-nums">{detail}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="px-1 text-[13px] text-muted-foreground">{note}</p>
+      <Link
+        href={link.href}
+        className={cn(buttonVariants({ variant: "outline", size: "lg" }), "w-full")}
+      >
+        {link.label}
+      </Link>
     </Screen>
   );
 }

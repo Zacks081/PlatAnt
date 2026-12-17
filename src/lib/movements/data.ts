@@ -79,7 +79,7 @@ export async function getCategories(
 }
 
 const MOVEMENT_FIELDS =
-  "id, kind, origin, amount, occurred_on, description, category_id, pocket_id, to_pocket_id, categories(name, icon), pockets!movements_user_id_pocket_id_fkey(kind, name, fixed_expense_id), to_pocket:pockets!movements_user_id_to_pocket_id_fkey(kind, name, fixed_expense_id), installment_plans(installments_count)" as const;
+  "id, kind, origin, amount, occurred_on, description, category_id, pocket_id, to_pocket_id, parent_id, categories(name, icon), pockets!movements_user_id_pocket_id_fkey(kind, name, fixed_expense_id), to_pocket:pockets!movements_user_id_to_pocket_id_fkey(kind, name, fixed_expense_id), installment_plans(installments_count)" as const;
 
 export type HistoryFilters = {
   /** Rango de fechas, o `null` para cualquier fecha. */

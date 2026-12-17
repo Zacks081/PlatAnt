@@ -206,18 +206,36 @@ type FixedExpenseFormProps = {
   otherCategoryId: string | null;
   /** Si se cobra por quincena, se pregunta de cuál sale. */
   askSplit: boolean;
-  initial?: { amount: number; name: string; categoryId: string; dueDay: number; split: string };
+  /** Con tarjeta registrada se puede elegir que se pague con ella (cobro automático). */
+  hasCard: boolean;
+  initial?: {
+    amount: number;
+    name: string;
+    categoryId: string;
+    dueDay: number;
+    split: string;
+    paidWith: string;
+  };
 };
+
+const PAID_WITH_OPTIONS = [
+  { value: "account", label: "Cuenta" },
+  { value: "credit_card", label: "Tarjeta" },
+];
 
 export function FixedExpenseForm({
   action,
   categories,
   otherCategoryId,
   askSplit,
+  hasCard,
   initial,
 }: FixedExpenseFormProps) {
   const form = useForm(action);
   const [categoryId, setCategoryId] = useState(form.value("categoryId", initial?.categoryId));
+  const [paidWith, setPaidWith] = useState(form.value("paidWith", initial?.paidWith ?? "account"));
+  const [dueDay, setDueDay] = useState(form.value("dueDay", initial?.dueDay ?? 30));
+  const onCard = hasCard && paidWith === "credit_card";
 
   return (
     <FormShell form={form} submitLabel="Guardar">
@@ -262,16 +280,35 @@ export function FixedExpenseForm({
           label="Día de pago"
           options={dayOptions("Día ")}
           layout="grid"
-          defaultValue={form.value("dueDay", initial?.dueDay ?? 30)}
+          defaultValue={dueDay}
+          onValueChange={setDueDay}
           error={form.errors.dueDay}
         />
+        {hasCard ? (
+          <SegmentedRow
+            name="paidWith"
+            label="Se paga con"
+            options={PAID_WITH_OPTIONS}
+            value={paidWith}
+            onChange={setPaidWith}
+          />
+        ) : (
+          <input type="hidden" name="paidWith" value="account" />
+        )}
         <SplitField form={form} ask={askSplit} saved={initial?.split} />
       </FieldCard>
-      {askSplit && (
+      {onCard ? (
         <Note>
-          Como te pagan dos veces al mes, dinos con cuál de los dos pagos cubres este gasto. Si lo
-          cubres con los dos, elige «Mitad y mitad».
+          Cada día {dueDay} la app anota sola la compra en la tarjeta, a 1 cuota. Lo que tenías
+          apartado para este gasto pasa a la cuota de la tarjeta: no tienes que registrar nada.
         </Note>
+      ) : (
+        askSplit && (
+          <Note>
+            Como te pagan dos veces al mes, dinos con cuál de los dos pagos cubres este gasto. Si lo
+            cubres con los dos, elige «Mitad y mitad».
+          </Note>
+        )
       )}
     </FormShell>
   );
@@ -365,14 +402,12 @@ type PlanFormProps = {
 
 export function PlanForm({ action, initial }: PlanFormProps) {
   const form = useForm(action);
-  const [kind, setKind] = useState<string>(form.value("kind", initial?.kind ?? "purchase"));
-  const isSubscription = kind === "subscription";
 
   return (
     <FormShell form={form} submitLabel="Guardar">
       <HeroMoney
         name="principal"
-        label={isSubscription ? "Valor mensual" : "Lo que falta por pagar"}
+        label="Lo que falta por pagar"
         tone="gasto"
         defaultValue={form.value("principal", initial?.principal)}
         error={form.errors.principal}
@@ -381,7 +416,7 @@ export function PlanForm({ action, initial }: PlanFormProps) {
         <TextRow
           name="name"
           label="Nombre"
-          placeholder={isSubscription ? "Música, plan de datos…" : "Celular, avance…"}
+          placeholder="Celular, avance…"
           maxLength={60}
           defaultValue={form.value("name", initial?.name)}
           error={form.errors.name}
@@ -392,30 +427,24 @@ export function PlanForm({ action, initial }: PlanFormProps) {
           options={[
             { value: "purchase", label: "Compra" },
             { value: "advance", label: "Avance" },
-            { value: "subscription", label: "Plan mensual" },
           ]}
-          defaultValue={kind}
-          onValueChange={setKind}
+          defaultValue={form.value("kind", initial?.kind ?? "purchase")}
           error={form.errors.kind}
         />
-        {isSubscription ? (
-          <input type="hidden" name="installmentsCount" value="" />
-        ) : (
-          <TextRow
-            name="installmentsCount"
-            label="Cuotas que faltan"
-            placeholder="0"
-            inputMode="numeric"
-            maxLength={3}
-            defaultValue={form.value("installmentsCount", initial?.installmentsCount)}
-            error={form.errors.installmentsCount}
-          />
-        )}
+        <TextRow
+          name="installmentsCount"
+          label="Cuotas que faltan"
+          placeholder="0"
+          inputMode="numeric"
+          maxLength={3}
+          defaultValue={form.value("installmentsCount", initial?.installmentsCount)}
+          error={form.errors.installmentsCount}
+        />
       </FieldCard>
       <Note>
-        {isSubscription
-          ? "Un plan mensual es algo que la tarjeta te cobra todos los meses, como una aplicación o el plan del celular."
-          : "Arriba va lo que todavía debes, no lo que costó. Si lo pagas de una sola vez, pon 1 cuota."}
+        Arriba va lo que todavía debes, no lo que costó. Si lo pagas de una sola vez, pon 1 cuota.
+        Lo que la tarjeta te cobra cada mes, como una aplicación, va en tus gastos fijos con «Se
+        paga con: tarjeta».
       </Note>
     </FormShell>
   );

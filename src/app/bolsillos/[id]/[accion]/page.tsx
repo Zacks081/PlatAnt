@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 
@@ -55,6 +55,8 @@ async function PocketAction({ params }: Props) {
   const back = fixedPocketPath(id);
   const fundedSource = pocket.funds.cash > pocket.funds.account ? "cash" : "account";
 
+  // Lo que se paga con la tarjeta lo anota la app sola.
+  if (action === "pay" && pocket.fixed.card_from) redirect(back);
   if (action === "pay") {
     const lastPayment = pocket.movements.find((movement) => movement.kind === "expense");
     const due = pocketDue(today, pocket.fixed.due_day, {

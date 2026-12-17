@@ -12,31 +12,38 @@ import { cn } from "@/lib/utils";
 
 type ReconcileFormProps = {
   action: (previous: FormState, formData: FormData) => Promise<FormState>;
-  /** Lo que calcula la app para el bolsillo. */
+  /** Lo que calcula la app para el bolsillo. En la tarjeta es la deuda en negativo. */
   expected: number;
   currency: string;
+  /** Cuadre de la tarjeta: se escribe cuánto dice el banco que se debe. */
+  card?: boolean;
 };
 
 /**
- * Cuadre de saldo: se escribe cuánto hay de verdad y, antes de confirmar, se ve la diferencia
- * y cómo se va a registrar.
+ * Cuadre de saldo: se escribe cuánto hay de verdad (o, en la tarjeta, cuánto se debe) y, antes
+ * de confirmar, se ve la diferencia y cómo se va a registrar.
  */
-export function ReconcileForm({ action, expected, currency }: ReconcileFormProps) {
+export function ReconcileForm({ action, expected, currency, card = false }: ReconcileFormProps) {
   const [state, formAction, isPending] = useActionState(action, emptyFormState);
   const [actual, setActual] = useState<number | null>(() =>
     parseMoneyInput(state.values?.actual ?? ""),
   );
   const money = (amount: number) => formatMoney(amount, { currency });
-  const result = actual === null ? null : reconciliation(expected, actual);
+  // En la tarjeta el saldo es la deuda en negativo: más deuda es un gasto en la tarjeta.
+  const shown = card ? -expected : expected;
+  const result = actual === null ? null : reconciliation(expected, card ? -actual : actual);
+  const worse = result?.kind === "expense";
+  const better = result?.kind === "income";
+  const question = card ? "¿Cuánto dice el banco que debes?" : "¿Cuánto tienes de verdad?";
 
   return (
     <form action={formAction} noValidate className="flex flex-1 flex-col gap-5">
       <div className="flex flex-col gap-1">
-        <p className="text-center text-muted-foreground">¿Cuánto tienes de verdad?</p>
+        <p className="text-center text-muted-foreground">{question}</p>
         <HeroMoney
           name="actual"
-          label="Cuánto tienes de verdad"
-          tone="neutral"
+          label={question.slice(1, -1)}
+          tone={card ? "gasto" : "neutral"}
           defaultValue={state.values?.actual}
           error={state.errors?.actual}
           onValueChange={setActual}
@@ -48,9 +55,9 @@ export function ReconcileForm({ action, expected, currency }: ReconcileFormProps
 
       <dl className="flex flex-col divide-y divide-border rounded-[24px] bg-card px-5">
         <div className="flex min-h-14 items-center justify-between gap-3">
-          <dt className="text-muted-foreground">Según la app</dt>
-          <dd className={cn("font-semibold tabular-nums", expected < 0 && "text-gasto")}>
-            {money(expected)}
+          <dt className="text-muted-foreground">{card ? "PlatAnt calcula" : "Según la app"}</dt>
+          <dd className={cn("font-semibold tabular-nums", !card && shown < 0 && "text-gasto")}>
+            {money(shown)}
           </dd>
         </div>
         <div className="flex min-h-14 items-center justify-between gap-3">
@@ -58,8 +65,8 @@ export function ReconcileForm({ action, expected, currency }: ReconcileFormProps
           <dd
             className={cn(
               "font-display text-lg font-bold tabular-nums",
-              result?.kind === "expense" && "text-gasto",
-              result?.kind === "income" && "text-libre",
+              worse && "text-gasto",
+              better && "text-libre",
               (!result || result.kind === "none") && "text-muted-foreground",
             )}
           >
@@ -67,17 +74,13 @@ export function ReconcileForm({ action, expected, currency }: ReconcileFormProps
               ? "—"
               : result.kind === "none"
                 ? money(0)
-                : `${result.kind === "expense" ? "−" : "+"}${money(result.amount)}`}
+                : `${worse === card ? "+" : "−"}${money(result.amount)}`}
           </dd>
         </div>
       </dl>
 
       <p aria-live="polite" className="px-1 text-[13px] text-muted-foreground">
-        {!result
-          ? "Mira tu app del banco o cuenta tu billetera y escribe cuánto hay."
-          : result.kind === "none"
-            ? "Tu saldo ya cuadra: no se registra nada."
-            : `Se registra hoy un «${reconciliationLabel(result.kind).toLowerCase()}» de ${money(result.amount)}, y el saldo queda en ${money(actual ?? 0)}.`}
+        {card ? cardNote() : cashNote()}
       </p>
 
       <div className="mt-auto flex flex-col gap-3 pt-4">
@@ -90,4 +93,19 @@ export function ReconcileForm({ action, expected, currency }: ReconcileFormProps
       </div>
     </form>
   );
+
+  function cashNote() {
+    if (!result) return "Mira tu app del banco o cuenta tu billetera y escribe cuánto hay.";
+    if (result.kind === "none") return "Tu saldo ya cuadra: no se registra nada.";
+    return `Se registra hoy un «${reconciliationLabel(result.kind).toLowerCase()}» de ${money(result.amount)}, y el saldo queda en ${money(actual ?? 0)}.`;
+  }
+
+  function cardNote() {
+    if (!result) return "Mira la app del banco y escribe la deuda total de la tarjeta.";
+    if (result.kind === "none") return "Tu deuda ya cuadra con el banco: no se registra nada.";
+    const after = `la deuda queda en ${money(actual ?? 0)}, igual que en el banco`;
+    return worse
+      ? `Los ${money(result.amount)} se registran como «Intereses y cargos» y ${after}.`
+      : `Se registra un ajuste a favor de ${money(result.amount)} y ${after}.`;
+  }
 }

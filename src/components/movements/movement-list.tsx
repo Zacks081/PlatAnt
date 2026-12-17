@@ -5,7 +5,7 @@ import type { CalendarDate } from "@/lib/dates";
 import type { MovementRow } from "@/lib/movements/data";
 import { formatMoney } from "@/lib/money";
 import { dayLabel, PAYDAY_LABEL, POCKET_LABELS, signedAmount } from "@/lib/movements/format";
-import { reconciliationLabel } from "@/lib/pockets/pockets";
+import { cardReconciliationLabel, reconciliationLabel } from "@/lib/pockets/pockets";
 import { cn } from "@/lib/utils";
 
 type MovementListProps = {
@@ -50,8 +50,11 @@ export function MovementList({
               const toFixed = movement.to_pocket?.kind === "fixed_expense";
               const isPocketMove = isTransfer && (fromFixed || toFixed);
               const isWithdrawal = isTransfer && movement.pockets?.kind === "account";
-              // Un avance: plata prestada que sale de la tarjeta.
-              const isAdvance = isTransfer && movement.pockets?.kind === "credit_card";
+              // Un pago de la tarjeta: plata que va de la cuenta o el efectivo a la tarjeta.
+              const isCardPayment = isTransfer && movement.to_pocket?.kind === "credit_card";
+              // Plata que sale de la tarjeta: un avance (con cuotas) o el cobro de un gasto fijo.
+              const fromCard = isTransfer && movement.pockets?.kind === "credit_card";
+              const isAdvance = fromCard && movement.installment_plans.length > 0;
               // Lo que registró un cuadre de saldo: no tiene categoría, tiene nombre propio.
               const isReconciliation = !isTransfer && movement.origin === "reconciliation";
               const isPayday = movement.origin === "payday";
@@ -64,11 +67,17 @@ export function MovementList({
                 : isTransfer
                   ? isAdvance
                     ? "Avance"
-                    : isWithdrawal
-                      ? "Retiro"
-                      : "Consignación"
+                    : fromCard
+                      ? "Cobro con tarjeta"
+                      : isCardPayment
+                        ? "Pago de tarjeta"
+                        : isWithdrawal
+                          ? "Retiro"
+                          : "Consignación"
                   : isReconciliation
-                    ? reconciliationLabel(kind)
+                    ? movement.pockets?.kind === "credit_card"
+                      ? cardReconciliationLabel(kind)
+                      : reconciliationLabel(kind)
                     : isPayday
                       ? PAYDAY_LABEL
                       : (movement.categories?.name ?? "Sin categoría");
@@ -93,7 +102,7 @@ export function MovementList({
                         isPocketMove
                           ? "bolsillo"
                           : isTransfer
-                            ? isAdvance
+                            ? fromCard || isCardPayment
                               ? "avance"
                               : isWithdrawal
                                 ? "retiro"

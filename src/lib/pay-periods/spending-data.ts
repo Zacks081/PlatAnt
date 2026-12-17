@@ -1,8 +1,8 @@
 import "server-only";
 
 import type { CurrentUser } from "@/lib/auth/session";
-import { cardStatus, getCardData, type CardData } from "@/lib/credit-card/data";
-import { cardReserve } from "@/lib/credit-card/schedule";
+import { getCardData, type CardData } from "@/lib/credit-card/data";
+import { cardReserve, cardStatus } from "@/lib/credit-card/schedule";
 import { parseIsoDate, type CalendarDate } from "@/lib/dates";
 import type { Db } from "@/lib/movements/data";
 import { instanceFromRow } from "@/lib/pay-periods/schedule";
@@ -32,7 +32,8 @@ export async function getPeriodSpending(
   const date = (iso: string) => parseIsoDate(iso) as CalendarDate;
   const reserve = cardData
     ? cardReserve({
-        items: cardStatus(cardData, date(input.asOf)).items,
+        pending: cardStatus(cardData, date(input.asOf)).pending,
+        debt: cardData.debt,
         split: cardData.split,
         payDays: user.payDays,
         period: {
