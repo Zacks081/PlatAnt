@@ -167,7 +167,7 @@ export function AlertSettingsForm({
   return (
     <>
       <div className="flex flex-col gap-2.5">
-        <Group title="En el celular">
+        <Group title="Activar Notificaciones">
           <Row>
             <span>Notificaciones</span>
             <Switch

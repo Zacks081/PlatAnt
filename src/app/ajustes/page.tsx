@@ -22,6 +22,7 @@ export default function SettingsPage() {
   );
 }
 
+// Las filas no llevan esquinas redondeadas: la línea que las separa se curvaría en los bordes.
 const rowClass = "flex min-h-14 items-center justify-between gap-3";
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
@@ -39,7 +40,7 @@ function StepLink({ step, label, value }: { step: StepNumber; label: string; val
   return (
     <Link
       href={stepPath(step)}
-      className={`${rowClass} rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50`}
+      className={`${rowClass} outline-none focus-visible:ring-3 focus-visible:ring-ring/50`}
     >
       <span>{label}</span>
       <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
@@ -111,7 +112,7 @@ async function Settings() {
         </div>
         <Link
           href="/ajustes/alertas"
-          className={`${rowClass} rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50`}
+          className={`${rowClass} outline-none focus-visible:ring-3 focus-visible:ring-ring/50`}
         >
           <span>Alertas</span>
           <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
