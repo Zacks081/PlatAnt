@@ -11,6 +11,7 @@ import { Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { compareDates, formatIsoDate, parseIsoDate, type CalendarDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { settleCard } from "@/lib/credit-card/data";
+import { settleDebts } from "@/lib/debts/data";
 import { getCategories, openApp } from "@/lib/movements/data";
 import { dayLabel, onDayLabel } from "@/lib/movements/format";
 import { stepPath } from "@/lib/onboarding/steps";
@@ -42,6 +43,7 @@ export default function PayPeriodPage() {
 async function PayPeriod() {
   const { user, db } = await openApp();
   await settleCard(db, user.timeZone);
+  await settleDebts(db, user.timeZone);
   const { today, period, previousPeriod, items, pocketTotals, next } = await getPayOverview(
     db,
     user,

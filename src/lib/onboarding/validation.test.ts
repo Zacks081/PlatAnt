@@ -226,8 +226,16 @@ describe("deuda", () => {
       installmentAmount: 150_000,
       paymentDay: 30,
       installmentsRemaining: 6,
+      monthlyRate: null,
       split: "first",
     });
+  });
+
+  it("por cuotas: la tasa es opcional y acepta coma", () => {
+    expect(debtSchema.parse({ ...monthly, monthlyRate: "1,8" }).monthlyRate).toBe(1.8);
+    expect(errorsOf(debtSchema, { ...monthly, monthlyRate: "40" }).monthlyRate).toMatch(
+      /porcentaje/,
+    );
   });
 
   it("por cuotas: exige cuota, cuotas que faltan y día", () => {
@@ -257,6 +265,7 @@ describe("deuda", () => {
       installmentAmount: 900_000,
       paymentDay: 20,
       installmentsRemaining: 1,
+      monthlyRate: null,
       split: "first",
     });
   });
@@ -283,17 +292,29 @@ describe("meta", () => {
       targetAmount: 3_000_000,
       name: "Viaje",
       targetDate: { year: 2027, month: 12, day: 15 },
+      contribution: null,
       split: "half",
     });
   });
 
-  it("exige una fecha que exista", () => {
-    for (const targetDate of ["", "2027-12", "2027-02-30"]) {
+  it("la fecha, si viene, debe existir", () => {
+    for (const targetDate of ["2027-12", "2027-02-30"]) {
       expect(
         errorsOf(goalSchema, { targetAmount: "1", name: "Viaje", targetDate, split: "half" })
           .targetDate,
-      ).toBe("Elige para cuándo la quieres.");
+      ).toBe("Elige una fecha que exista.");
     }
+  });
+
+  it("sin fecha, exige el aporte fijo", () => {
+    const base = { targetAmount: "1.000.000", name: "Colchón", split: "half" };
+    expect(errorsOf(goalSchema, { ...base, targetDate: "" }).contribution).toBe(
+      "Sin fecha, escribe cuánto aportas cada vez.",
+    );
+    expect(goalSchema.parse({ ...base, contribution: "50.000" })).toMatchObject({
+      targetDate: null,
+      contribution: 50_000,
+    });
   });
 });
 

@@ -86,8 +86,10 @@ export async function getOpeningBalances(db: Supabase) {
   const balances = { account: 0, cash: 0, credit_card: 0 };
   for (const opening of openings) {
     const kind = opening.pockets?.kind;
-    // Los bolsillos de gastos fijos tienen su propio saldo inicial (lo de antes de la app).
-    if (kind && kind !== "fixed_expense") balances[kind] = opening.amount;
+    // Los bolsillos de gastos fijos y de deudas tienen su propio saldo inicial.
+    if (kind === "account" || kind === "cash" || kind === "credit_card") {
+      balances[kind] = opening.amount;
+    }
   }
   return balances;
 }
@@ -128,7 +130,7 @@ export async function getDebts(db: Supabase) {
     await db
       .from("debts")
       .select(
-        "id, name, original_amount, installment_amount, payment_day, installments_remaining, payment_type, due_date, split",
+        "id, name, original_amount, installment_amount, payment_day, installments_remaining, payment_type, due_date, split, monthly_rate",
       )
       .is("closed_at", null)
       .order("created_at"),
@@ -140,7 +142,7 @@ export async function getGoals(db: Supabase) {
   return many(
     await db
       .from("goals")
-      .select("id, name, target_amount, target_date, split")
+      .select("id, name, target_amount, target_date, contribution, split")
       .is("achieved_at", null)
       .order("created_at"),
   );
@@ -191,12 +193,16 @@ export async function getSummary(db: Supabase, user: CurrentUser): Promise<Summa
   ]);
   const today = todayInTimeZone(user.timeZone);
 
+  // Con aporte fijo, ese aporte (dos veces al mes si sale de cada quincena); si no, el de la fecha.
+  const everyPay = user.payFrequency === "biweekly";
   const goalContributions = goals.map((goal) => ({
-    monthly: goalMonthlyContribution({
-      targetAmount: goal.target_amount,
-      target: yearMonthOfDate(goal.target_date),
-      today,
-    }),
+    monthly: goal.contribution
+      ? goal.contribution * (everyPay && goal.split === "half" ? 2 : 1)
+      : goalMonthlyContribution({
+          targetAmount: goal.target_amount,
+          target: yearMonthOfDate(goal.target_date!),
+          today,
+        }),
     split: goal.split,
   }));
 

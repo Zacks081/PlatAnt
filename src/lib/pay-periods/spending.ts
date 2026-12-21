@@ -30,9 +30,10 @@ export type SpendingInputs = z.infer<typeof spendingInputsSchema>;
 
 /**
  * Presupuesto recomendado para gastos variables y caja disponible hasta el próximo pago.
- * `card` es lo que la quincena tiene que apartar para la tarjeta.
+ * `card`, `debts` y `goals` son lo que la quincena tiene que apartar para la tarjeta, las deudas
+ * y las metas.
  */
-export function periodSpending(input: SpendingInputs, card = 0) {
+export function periodSpending(input: SpendingInputs, card = 0, debts = 0, goals = 0) {
   const categories = input.categories.map((category) => ({
     ...category,
     remainder: category.planned === null ? null : category.planned - category.spent,
@@ -40,7 +41,7 @@ export function periodSpending(input: SpendingInputs, card = 0) {
   const spent = categories.reduce((total, row) => total + row.spent, 0);
   const planned = categories.reduce((total, row) => total + (row.planned ?? 0), 0);
   const allocated = categories.reduce((total, row) => total + Math.max(0, row.remainder ?? 0), 0);
-  const committed = input.protected + input.missing + card;
+  const committed = input.protected + input.missing + card + debts + goals;
   const available = input.liquid - committed;
   const unassigned = Math.max(0, available - allocated);
   const days = (from: string, to: string) => daysBetween(parseIsoDate(from)!, parseIsoDate(to)!);
@@ -62,6 +63,8 @@ export function periodSpending(input: SpendingInputs, card = 0) {
     spent,
     planned,
     card,
+    debts,
+    goals,
     committed,
     available,
     unassigned,

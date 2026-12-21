@@ -24,9 +24,11 @@ type PaymentFormProps = {
   minDate: CalendarDate;
   initial: { amount?: number; pocket: string; date: string };
   autoFocus: boolean;
+  /** Cómo queda en el historial: «Pago de tarjeta» o «Pago de deuda». */
+  label?: string;
 };
 
-/** Pagar la tarjeta: un traslado de la cuenta o el efectivo a la tarjeta, no un gasto nuevo. */
+/** Pagar la tarjeta o una deuda: un traslado de la cuenta o el efectivo a la deuda, no un gasto. */
 export function CardPaymentForm({
   action,
   pockets,
@@ -37,6 +39,7 @@ export function CardPaymentForm({
   minDate,
   initial,
   autoFocus,
+  label = "Pago de tarjeta",
 }: PaymentFormProps) {
   const [state, formAction, isPending] = useActionState(action, emptyFormState);
   const value = (name: string, saved: string | number | undefined = "") =>
@@ -55,7 +58,7 @@ export function CardPaymentForm({
 
   const month = shortcuts?.month ?? 0;
   const note = !shortcuts
-    ? "Pagar la tarjeta no es un gasto nuevo. De la deuda solo baja el capital: los intereses los anota la app."
+    ? "Pagar no es un gasto nuevo. De la deuda solo baja el capital: si hay intereses, los anota la app."
     : month === 0
       ? `${shortcuts.billPaid ? "Ya pagaste la cuota de este mes." : "Este mes no tienes cuota por pagar."} Lo que pagues ahora es abono a capital: baja la deuda y tus compras terminan antes.`
       : amount !== null && amount > month
@@ -64,7 +67,7 @@ export function CardPaymentForm({
           ? `Pagas menos de la cuota del mes: los ${money(month - amount)} que faltan siguen pendientes.`
           : setAside
             ? "La cuota de este mes ya estaba apartada, así que tu libre para gastar no cambia. Si pagas más, lo que sobra es abono y baja la deuda."
-            : "No es un gasto nuevo. De la deuda baja el capital; los intereses de la cuota los anota la app. Si pagas más, lo que sobra es abono.";
+            : "No es un gasto nuevo. De la deuda baja el capital; si hay intereses, los anota la app. Si pagas más, lo que sobra es abono.";
 
   return (
     <form action={formAction} noValidate className="flex flex-1 flex-col gap-5">
@@ -122,7 +125,7 @@ export function CardPaymentForm({
         />
         <div className="flex min-h-14 items-center justify-between gap-3">
           <span className="text-muted-foreground">Se registra como</span>
-          <span className="font-semibold">Pago de tarjeta</span>
+          <span className="font-semibold">{label}</span>
         </div>
       </FieldCard>
       <p aria-live="polite" className="px-1 text-[13px] text-muted-foreground">

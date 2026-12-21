@@ -37,9 +37,9 @@ export async function getBalances(db: Db) {
   const account = Number(find("account")?.balance ?? 0);
   const cash = Number(find("cash")?.balance ?? 0);
   const card = find("credit_card");
-  // La plata de los bolsillos de los gastos fijos también es tuya: suma en el balance.
+  // La plata de los bolsillos de los gastos fijos y de las metas también es tuya: suma en el balance.
   const pockets = rows
-    .filter((row) => row.kind === "fixed_expense")
+    .filter((row) => row.kind === "fixed_expense" || row.kind === "goal")
     .reduce((total, row) => total + Number(row.balance), 0);
   return {
     account,
@@ -52,9 +52,13 @@ export async function getBalances(db: Db) {
 }
 
 export async function getPockets(db: Db) {
-  // Los bolsillos de los gastos fijos se manejan desde su propia pantalla, no en los formularios.
+  // Los bolsillos de gastos fijos, deudas y metas se manejan desde su pantalla, no en los formularios.
   return check(
-    await db.from("pockets").select("id, kind, name").neq("kind", "fixed_expense").order("kind"),
+    await db
+      .from("pockets")
+      .select("id, kind, name")
+      .in("kind", ["account", "cash", "credit_card"])
+      .order("kind"),
   );
 }
 
@@ -79,7 +83,7 @@ export async function getCategories(
 }
 
 const MOVEMENT_FIELDS =
-  "id, kind, origin, amount, occurred_on, description, category_id, pocket_id, to_pocket_id, parent_id, categories(name, icon), pockets!movements_user_id_pocket_id_fkey(kind, name, fixed_expense_id), to_pocket:pockets!movements_user_id_to_pocket_id_fkey(kind, name, fixed_expense_id), installment_plans(installments_count)" as const;
+  "id, kind, origin, amount, occurred_on, description, category_id, pocket_id, to_pocket_id, parent_id, categories(name, icon), pockets!movements_user_id_pocket_id_fkey(kind, name, fixed_expense_id, debt_id), to_pocket:pockets!movements_user_id_to_pocket_id_fkey(kind, name, fixed_expense_id, debt_id), installment_plans(installments_count)" as const;
 
 export type HistoryFilters = {
   /** Rango de fechas, o `null` para cualquier fecha. */
@@ -96,6 +100,8 @@ const NO_FILTERS: HistoryFilters = { range: null, type: null, categoryId: null, 
  * Lo que se ve en el historial: lo registrado a mano, los ajustes del cuadre de saldo, los
  * pagos de «Me pagaron» y lo que cada quincena pasa sola a los bolsillos.
  */
+// «statement»: los intereses que la app separa de cada pago de la tarjeta o de una deuda.
+// Los intereses de un pago (origen «statement») no salen solos: se ven dentro del pago.
 const HISTORY_ORIGINS = ["manual", "reconciliation", "payday", "set_aside"] as const;
 
 /**
@@ -186,4 +192,15 @@ export async function getLastUsed(db: Db, kind: MovementKind) {
     .limit(1)
     .maybeSingle();
   return result.data;
+}
+
+/** Lo que un pago de tarjeta o de deuda cubrió en intereses (la app lo anota aparte). */
+export async function getPaymentInterest(db: Db, paymentId: string): Promise<number> {
+  const { data, error } = await db
+    .from("movements")
+    .select("amount")
+    .eq("parent_id", paymentId)
+    .eq("origin", "statement");
+  if (error) throw new Error(`No se pudieron cargar los intereses: ${error.message}`);
+  return data.reduce((total, row) => total + row.amount, 0);
 }

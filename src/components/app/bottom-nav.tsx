@@ -19,6 +19,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { DEBTS_PATH } from "@/lib/credit-card/paths";
+import { GOALS_PATH } from "@/lib/goals/paths";
 import { QUINCENA_PATH } from "@/lib/pay-periods/summary";
 import { cn } from "@/lib/utils";
 
@@ -29,7 +30,7 @@ const SECTIONS = [
   { label: "Inicio", icon: House, href: "/" },
   { label: "Bolsillos", icon: Wallet, href: QUINCENA_PATH },
   { label: "Informes", icon: ChartPie },
-  { label: "Metas", icon: Target },
+  { label: "Metas", icon: Target, href: GOALS_PATH },
   { label: "Deudas", icon: CreditCard, href: DEBTS_PATH },
   { label: "Asistente", icon: Bot },
 ];

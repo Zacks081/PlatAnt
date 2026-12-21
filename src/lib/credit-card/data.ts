@@ -28,8 +28,35 @@ export async function settleCard(db: Db, timeZone: string) {
   if (error) throw new Error("No se pudieron anotar los cobros de la tarjeta.");
 
   const card = await getCardData(db, timeZone);
-  if (!card || card.payments.length === 0) return;
+  if (!card) return;
   const { interest } = cardDues(card.items, card.terms, card.payments);
+  await syncPaymentInterest(db, {
+    pocketId: card.pocketId,
+    payments: card.payments,
+    interest,
+    name: INTEREST_NAME,
+  });
+}
+
+/**
+ * Deja anotado en un bolsillo de deuda (la tarjeta o una deuda) el interés que cubrió cada pago:
+ * un gasto que cuelga del pago, con la fecha del pago. Crea, cambia o borra lo que haga falta.
+ */
+export async function syncPaymentInterest(
+  db: Db,
+  {
+    pocketId,
+    payments,
+    interest,
+    name,
+  }: {
+    pocketId: string;
+    payments: readonly CardPayment[];
+    interest: ReadonlyMap<string, number>;
+    name: string;
+  },
+) {
+  if (payments.length === 0) return;
   const [existing, fees] = await Promise.all([
     db
       .from("movements")
@@ -37,7 +64,7 @@ export async function settleCard(db: Db, timeZone: string) {
       .eq("origin", "statement")
       .in(
         "parent_id",
-        card.payments.map((payment) => payment.id),
+        payments.map((payment) => payment.id),
       ),
     db
       .from("categories")
@@ -46,9 +73,9 @@ export async function settleCard(db: Db, timeZone: string) {
       .eq("name", FEES_CATEGORY)
       .maybeSingle(),
   ]);
-  if (existing.error) throw new Error("No se pudieron cargar los intereses de la tarjeta.");
+  if (existing.error) throw new Error("No se pudieron cargar los intereses.");
 
-  for (const payment of card.payments) {
+  for (const payment of payments) {
     const amount = interest.get(payment.id) ?? 0;
     const date = formatIsoDate(payment.paidOn);
     const row = existing.data.find((movement) => movement.parent_id === payment.id);
@@ -59,9 +86,9 @@ export async function settleCard(db: Db, timeZone: string) {
             origin: "statement",
             amount,
             occurred_on: date,
-            pocket_id: card.pocketId,
+            pocket_id: pocketId,
             category_id: fees.data?.id ?? null,
-            description: INTEREST_NAME,
+            description: name,
             parent_id: payment.id,
           })
         : null
@@ -70,7 +97,7 @@ export async function settleCard(db: Db, timeZone: string) {
         : row.amount !== amount || row.occurred_on !== date
           ? await db.from("movements").update({ amount, occurred_on: date }).eq("id", row.id)
           : null;
-    if (result?.error) throw new Error("No se pudieron anotar los intereses de la tarjeta.");
+    if (result?.error) throw new Error("No se pudieron anotar los intereses.");
   }
 }
 

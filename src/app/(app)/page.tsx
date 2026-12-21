@@ -7,6 +7,8 @@ import { AvailableToday, SPENDING_STATE } from "@/components/pay-periods/spendin
 import { Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { buttonVariants } from "@/components/ui/button";
 import { getCardData, settleCard } from "@/lib/credit-card/data";
+import { getDebtsData, settleDebts } from "@/lib/debts/data";
+import { debtStatus } from "@/lib/debts/schedule";
 import { cardSetAside, cardStatus } from "@/lib/credit-card/schedule";
 import {
   compareDates,
@@ -40,17 +42,23 @@ export default function HomePage() {
 async function Home() {
   const { user, db } = await openApp();
   await settleCard(db, user.timeZone);
+  await settleDebts(db, user.timeZone);
   // Lo que hay de verdad en cada lado, incluida la plata apartada en los bolsillos.
-  const [account, cash, recent, pay, card] = await Promise.all([
+  const [account, cash, recent, pay, card, debts] = await Promise.all([
     getReconciliationBalance(db, "account"),
     getReconciliationBalance(db, "cash"),
     getMovements(db, undefined, 5),
     getPayOverview(db, user),
     getCardData(db, user.timeZone),
+    getDebtsData(db, user.timeZone),
   ]);
   const spending = pay.period
-    ? await getPeriodSpending(db, user, pay.period.id, formatIsoDate(pay.today), card)
+    ? await getPeriodSpending(db, user, pay.period.id, formatIsoDate(pay.today), card, debts)
     : null;
+  const debtsNext = debts.flatMap((debt) => {
+    const next = debtStatus(debt, pay.today).next;
+    return next ? [{ debt, next }] : [];
+  });
   const cardNext = card ? cardStatus(card, pay.today).next : null;
   const state = spending ? SPENDING_STATE[spending.status] : null;
   const money = (amount: number) => formatMoney(amount, { currency: user.currency });
@@ -178,6 +186,16 @@ async function Home() {
                     },
                   ]
                 : []),
+              ...debtsNext.map(({ debt, next }) => ({
+                key: debt.id,
+                name: debt.name,
+                dueOn: formatIsoDate(next.dueOn),
+                total: next.amount,
+                ...cardSetAside(
+                  { card: spending.debts, available: spending.available },
+                  next.amount,
+                ),
+              })),
             ]}
             today={pay.today}
             money={money}

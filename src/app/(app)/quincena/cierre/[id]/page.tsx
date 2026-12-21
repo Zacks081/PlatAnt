@@ -58,6 +58,8 @@ async function Closing({ params }: Props) {
             ["Saldo protegido", spending.protected],
             ["Compromisos por cubrir", spending.missing],
             ["Apartado para la tarjeta", spending.card],
+            ["Apartado para deudas", spending.debts],
+            ["Apartado para metas", spending.goals],
             ["Sin registrar", spending.reconciled],
           ].map(([label, value]) => (
             <div key={label} className="flex justify-between gap-2">

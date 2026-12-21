@@ -12,8 +12,15 @@ import { ItemHeader, Screen, ScreenFallback } from "@/components/onboarding/scre
 import { PaydayForm } from "@/components/pay-periods/payday-form";
 import { buttonVariants } from "@/components/ui/button";
 import { ADVANCE_POCKETS, DEBTS_PATH } from "@/lib/credit-card/paths";
+import { GOALS_PATH } from "@/lib/goals/paths";
 import { formatMoney } from "@/lib/money";
-import { getMovement, getTransferFee, openApp, type MovementRow } from "@/lib/movements/data";
+import {
+  getMovement,
+  getPaymentInterest,
+  getTransferFee,
+  openApp,
+  type MovementRow,
+} from "@/lib/movements/data";
 import { dayLabel, PAYDAY_LABEL, POCKET_LABELS } from "@/lib/movements/format";
 import { movementFormData } from "@/lib/movements/form-data";
 import { safeReturnPath } from "@/lib/movements/validation";
@@ -30,6 +37,7 @@ import {
   deleteMovement,
   saveAdvance,
   saveCardPayment,
+  saveDebtPayment,
   saveMovement,
   saveTransfer,
 } from "../../movimientos/actions";
@@ -55,9 +63,10 @@ async function Movement({ params, searchParams }: Props) {
   const movement = await getMovement(db, id);
   if (!movement) notFound();
 
-  // Lo que entra, sale o se paga desde el bolsillo de un gasto fijo se maneja desde el bolsillo.
+  // Lo que entra, sale o se paga desde el bolsillo de un gasto fijo (o de una meta) se maneja
+  // desde el bolsillo.
   const fixedPocket = [movement.pockets, movement.to_pocket].find(
-    (pocket) => pocket?.kind === "fixed_expense",
+    (pocket) => pocket?.kind === "fixed_expense" || pocket?.kind === "goal",
   );
   if (fixedPocket) {
     return (
@@ -71,9 +80,49 @@ async function Movement({ params, searchParams }: Props) {
     );
   }
 
+  // Un pago de otra deuda: se corrige con el mismo formulario de la tarjeta.
+  const debtId = movement.to_pocket?.kind === "debt" ? movement.to_pocket.debt_id : null;
+  if (movement.kind === "transfer" && debtId) {
+    const today = todayInTimeZone(user.timeZone);
+    const interest = await getPaymentInterest(db, movement.id);
+    return (
+      <Screen>
+        <ItemHeader
+          backHref={back}
+          title="Pago de deuda"
+          action={
+            <ConfirmDelete
+              action={deleteMovement.bind(null, movement.id, back)}
+              title="¿Borrar este pago?"
+              description={`Se quita del historial: la plata vuelve y lo que debes en ${movement.to_pocket?.name ?? "la deuda"} sube otra vez. No se puede deshacer.`}
+            />
+          }
+        />
+        <PaymentSplit movement={movement} interest={interest} currency={user.currency} />
+        <CardPaymentForm
+          action={saveDebtPayment.bind(null, debtId, movement.id, back)}
+          pockets={ADVANCE_POCKETS}
+          shortcuts={null}
+          setAside={false}
+          currency={user.currency}
+          today={today}
+          minDate={addDays(today, -62)}
+          initial={{
+            amount: movement.amount,
+            pocket: movement.pockets?.kind === "cash" ? "cash" : "account",
+            date: movement.occurred_on,
+          }}
+          autoFocus={false}
+          label="Pago de deuda"
+        />
+      </Screen>
+    );
+  }
+
   // Un pago de la tarjeta: se corrige con su formulario.
   if (movement.kind === "transfer" && movement.to_pocket?.kind === "credit_card") {
     const today = todayInTimeZone(user.timeZone);
+    const interest = await getPaymentInterest(db, movement.id);
     return (
       <Screen>
         <ItemHeader
@@ -87,6 +136,7 @@ async function Movement({ params, searchParams }: Props) {
             />
           }
         />
+        <PaymentSplit movement={movement} interest={interest} currency={user.currency} />
         <CardPaymentForm
           action={saveCardPayment.bind(null, movement.id, back)}
           pockets={ADVANCE_POCKETS}
@@ -122,22 +172,6 @@ async function Movement({ params, searchParams }: Props) {
           ["Fecha", dayLabel(movement.occurred_on, todayInTimeZone(user.timeZone))],
         ]}
         note="Lo anotó la app el día del cobro: la tarjeta pagó el gasto fijo y la deuda subió. Lo que tenías apartado en su bolsillo pasó a la cuota de la tarjeta. Si el banco cobró otro valor, cuadra la tarjeta."
-        link={{ href: DEBTS_PATH, label: "Ver la tarjeta" }}
-      />
-    );
-  }
-
-  // Los intereses que cubrió un pago de la tarjeta: los calcula la app, no se editan.
-  if (movement.origin === "statement" && movement.parent_id !== null) {
-    return (
-      <AutomaticDetail
-        title="Intereses de la tarjeta"
-        back={back}
-        rows={[
-          ["Valor", formatMoney(movement.amount, { currency: user.currency })],
-          ["Fecha", dayLabel(movement.occurred_on, todayInTimeZone(user.timeZone))],
-        ]}
-        note="Es la parte de tu pago que se fue en intereses. La app la anota sola para que la deuda baje solo por el capital. Si cambias o borras el pago, esto se ajusta solo."
         link={{ href: DEBTS_PATH, label: "Ver la tarjeta" }}
       />
     );
@@ -278,11 +312,11 @@ async function Movement({ params, searchParams }: Props) {
 
   // Lo que registró un cuadre no se edita: si estuvo mal, se borra y se cuadra de nuevo.
   if (movement.origin === "reconciliation") {
-    const onCard = movement.pockets?.kind === "credit_card";
+    const onCard = movement.pockets?.kind === "credit_card" || movement.pockets?.kind === "debt";
     const label = onCard
       ? cardReconciliationLabel(movement.kind)
       : reconciliationLabel(movement.kind);
-    const pocket = POCKET_LABELS[movement.pockets?.kind ?? ""] ?? "";
+    const pocket = POCKET_LABELS[movement.pockets?.kind ?? ""] ?? movement.pockets?.name ?? "";
     const rows = [
       ["Valor", formatMoney(movement.amount, { currency: user.currency })],
       ["Bolsillo", pocket],
@@ -377,7 +411,7 @@ function PocketMovementDetail({
   currency,
 }: {
   movement: MovementRow;
-  pocket: { name: string; fixed_expense_id: string | null };
+  pocket: { kind: string; name: string; fixed_expense_id: string | null };
   back: string;
   today: CalendarDate;
   currency: string;
@@ -386,13 +420,23 @@ function PocketMovementDetail({
   // El pago que anotó la tarjeta cuelga de su cobro: se maneja desde la tarjeta.
   const byCard = isPayment && movement.parent_id !== null;
   const isAutomatic = movement.origin === "set_aside" || byCard;
+  const goal = pocket.kind === "goal";
   const label = (kind: string | undefined, name: string | undefined) =>
-    kind === "fixed_expense" ? `Bolsillo ${name ?? ""}` : (POCKET_LABELS[kind ?? ""] ?? "");
+    kind === "fixed_expense"
+      ? `Bolsillo ${name ?? ""}`
+      : kind === "goal"
+        ? `Meta ${name ?? ""}`
+        : (POCKET_LABELS[kind ?? ""] ?? "");
+  const into = movement.to_pocket?.kind === pocket.kind;
   const title = isPayment
     ? (movement.description ?? `Pago ${pocket.name}`)
-    : movement.to_pocket?.kind === "fixed_expense"
-      ? `Apartado ${pocket.name}`
-      : `Sacado de ${pocket.name}`;
+    : goal
+      ? into
+        ? `Aporte a ${pocket.name}`
+        : `Retiro de ${pocket.name}`
+      : into
+        ? `Apartado ${pocket.name}`
+        : `Sacado de ${pocket.name}`;
   const rows = [
     ["Valor", formatMoney(movement.amount, { currency })],
     ...(isPayment
@@ -441,12 +485,12 @@ function PocketMovementDetail({
             : "Lo apartó la quincena al registrar el pago. Para devolverlo a la cuenta, usa «Sacar» en el bolsillo."}
         </p>
       )}
-      {pocket.fixed_expense_id && (
+      {(pocket.fixed_expense_id || goal) && (
         <Link
-          href={fixedPocketPath(pocket.fixed_expense_id)}
+          href={goal ? GOALS_PATH : fixedPocketPath(pocket.fixed_expense_id!)}
           className={cn(buttonVariants({ variant: "outline", size: "lg" }), "w-full")}
         >
-          Ver bolsillo
+          {goal ? "Ver metas" : "Ver bolsillo"}
         </Link>
       )}
     </Screen>
@@ -486,5 +530,27 @@ function AutomaticDetail({
         {link.label}
       </Link>
     </Screen>
+  );
+}
+
+/** De un pago de tarjeta o de deuda: cuánto bajó la deuda (capital) y cuánto fue en intereses. */
+function PaymentSplit({
+  movement,
+  interest,
+  currency,
+}: {
+  movement: MovementRow;
+  interest: number;
+  currency: string;
+}) {
+  if (interest <= 0) return null;
+  const money = (amount: number) => formatMoney(amount, { currency });
+  return (
+    <p className="rounded-[24px] bg-card px-5 py-4 text-muted-foreground">
+      De este pago,{" "}
+      <span className="font-semibold text-foreground">{money(movement.amount - interest)}</span>{" "}
+      bajaron la deuda y <span className="font-semibold text-foreground">{money(interest)}</span>{" "}
+      fueron intereses.
+    </p>
   );
 }
