@@ -44,8 +44,20 @@ describe("resumen para el asistente", () => {
     expect(facts.plata.total).toBe("$1.076.000");
     expect(facts.quincena?.libreParaGastarHoy).toBe("$48.000");
     expect(facts.quincena?.categorias).toEqual([
-      { nombre: "Domicilios", gastado: "$86.000", tope: "$80.000", quedaDelTope: "-$6.000" },
-      { nombre: "Mercado", gastado: "$120.000", tope: "$300.000", quedaDelTope: "$180.000" },
+      {
+        nombre: "Domicilios",
+        gastado: "$86.000",
+        tope: "$80.000",
+        quedaDelTope: "$0",
+        seSalioDelTopePor: "$6.000",
+      },
+      {
+        nombre: "Mercado",
+        gastado: "$120.000",
+        tope: "$300.000",
+        quedaDelTope: "$180.000",
+        seSalioDelTopePor: null,
+      },
     ]);
     expect(amounts.has("$86.000")).toBe(true);
     expect(amounts.has("$6.000")).toBe(true);
@@ -61,7 +73,10 @@ describe("resumen para el asistente", () => {
         aporteQueFaltaEstaQuincena: "$50.000",
       },
     ]);
-    expect(facts.quincena?.diferenciasDeSaldoSinRegistrar).toBe("-$20.000");
+    expect(facts.quincena?.diferenciasDeSaldoSinRegistrar).toEqual({
+      entroSinRegistrar: null,
+      salioSinRegistrar: "$20.000",
+    });
   });
 
   it("con datos mínimos, sin quincena ni metas, sigue armándose", () => {

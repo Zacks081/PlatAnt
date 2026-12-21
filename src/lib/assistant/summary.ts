@@ -88,7 +88,9 @@ export function buildSummary(input: SummaryInput) {
       comoVa: STATUS[period.status],
       recibido: money(period.received),
       gastado: money(period.spent),
-      libreDeLaQuincena: money(period.available),
+      // Nada de cifras negativas: un «-» se pasa por alto y parece plata a favor.
+      libreDeLaQuincena: money(Math.max(0, period.available)),
+      faltaParaCubrirLaQuincena: period.available < 0 ? money(-period.available) : null,
       libreParaGastarHoy: period.daily === null ? null : money(period.daily),
       apartado: {
         enBolsillosDeGastosFijos: money(period.protected),
@@ -97,15 +99,19 @@ export function buildSummary(input: SummaryInput) {
         paraDeudas: money(period.debts),
         paraMetas: money(period.goals),
       },
-      // Positivo: entró plata que no estaba registrada; negativo: salió sin registrar.
-      diferenciasDeSaldoSinRegistrar: money(period.reconciled),
+      diferenciasDeSaldoSinRegistrar: {
+        entroSinRegistrar: period.reconciled > 0 ? money(period.reconciled) : null,
+        salioSinRegistrar: period.reconciled < 0 ? money(-period.reconciled) : null,
+      },
       categorias: period.categories
         .filter((row) => row.spent > 0 || row.planned !== null)
         .map((row) => ({
           nombre: row.name,
           gastado: money(row.spent),
           tope: row.planned === null ? null : money(row.planned),
-          quedaDelTope: row.planned === null ? null : money(row.planned - row.spent),
+          quedaDelTope: row.planned === null ? null : money(Math.max(0, row.planned - row.spent)),
+          seSalioDelTopePor:
+            row.planned !== null && row.spent > row.planned ? money(row.spent - row.planned) : null,
         })),
     },
     metas: input.goals.map((goal) => ({
