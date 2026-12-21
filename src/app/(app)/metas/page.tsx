@@ -58,16 +58,19 @@ async function Goals() {
   return (
     <Screen>
       <div className="flex flex-col gap-3 text-[15px] leading-[1.35]">
-        <AppHeader name={user.name} title="Metas" />
-        <div className="-mt-1 flex justify-end">
-          <Link
-            href={NEW_GOAL_PATH}
-            className="flex h-11 items-center gap-1.5 rounded-full bg-primary px-4 font-semibold text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            <Plus aria-hidden="true" className="size-[18px]" />
-            Nueva meta
-          </Link>
-        </div>
+        <AppHeader
+          name={user.name}
+          title="Metas"
+          action={
+            <Link
+              href={NEW_GOAL_PATH}
+              className="flex h-11 items-center gap-1 rounded-full bg-primary pr-3.5 pl-2.5 text-sm font-semibold text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <Plus aria-hidden="true" className="size-4" />
+              Nueva meta
+            </Link>
+          }
+        />
 
         {goals.length === 0 && (
           <section className="flex flex-col gap-2 rounded-[28px] bg-card p-5">

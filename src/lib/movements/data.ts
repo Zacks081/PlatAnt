@@ -101,7 +101,8 @@ const NO_FILTERS: HistoryFilters = { range: null, type: null, categoryId: null, 
  * pagos de «Me pagaron» y lo que cada quincena pasa sola a los bolsillos.
  */
 // «statement»: los intereses que la app separa de cada pago de la tarjeta o de una deuda.
-const HISTORY_ORIGINS = ["manual", "reconciliation", "payday", "set_aside", "statement"] as const;
+// Los intereses de un pago (origen «statement») no salen solos: se ven dentro del pago.
+const HISTORY_ORIGINS = ["manual", "reconciliation", "payday", "set_aside"] as const;
 
 /**
  * Movimientos del historial, del más reciente al más antiguo, de a `limit` por página.
@@ -191,4 +192,15 @@ export async function getLastUsed(db: Db, kind: MovementKind) {
     .limit(1)
     .maybeSingle();
   return result.data;
+}
+
+/** Lo que un pago de tarjeta o de deuda cubrió en intereses (la app lo anota aparte). */
+export async function getPaymentInterest(db: Db, paymentId: string): Promise<number> {
+  const { data, error } = await db
+    .from("movements")
+    .select("amount")
+    .eq("parent_id", paymentId)
+    .eq("origin", "statement");
+  if (error) throw new Error(`No se pudieron cargar los intereses: ${error.message}`);
+  return data.reduce((total, row) => total + row.amount, 0);
 }

@@ -13,9 +13,14 @@ import { PaydayForm } from "@/components/pay-periods/payday-form";
 import { buttonVariants } from "@/components/ui/button";
 import { ADVANCE_POCKETS, DEBTS_PATH } from "@/lib/credit-card/paths";
 import { GOALS_PATH } from "@/lib/goals/paths";
-import { debtPath } from "@/lib/debts/paths";
 import { formatMoney } from "@/lib/money";
-import { getMovement, getTransferFee, openApp, type MovementRow } from "@/lib/movements/data";
+import {
+  getMovement,
+  getPaymentInterest,
+  getTransferFee,
+  openApp,
+  type MovementRow,
+} from "@/lib/movements/data";
 import { dayLabel, PAYDAY_LABEL, POCKET_LABELS } from "@/lib/movements/format";
 import { movementFormData } from "@/lib/movements/form-data";
 import { safeReturnPath } from "@/lib/movements/validation";
@@ -79,6 +84,7 @@ async function Movement({ params, searchParams }: Props) {
   const debtId = movement.to_pocket?.kind === "debt" ? movement.to_pocket.debt_id : null;
   if (movement.kind === "transfer" && debtId) {
     const today = todayInTimeZone(user.timeZone);
+    const interest = await getPaymentInterest(db, movement.id);
     return (
       <Screen>
         <ItemHeader
@@ -92,6 +98,7 @@ async function Movement({ params, searchParams }: Props) {
             />
           }
         />
+        <PaymentSplit movement={movement} interest={interest} currency={user.currency} />
         <CardPaymentForm
           action={saveDebtPayment.bind(null, debtId, movement.id, back)}
           pockets={ADVANCE_POCKETS}
@@ -115,6 +122,7 @@ async function Movement({ params, searchParams }: Props) {
   // Un pago de la tarjeta: se corrige con su formulario.
   if (movement.kind === "transfer" && movement.to_pocket?.kind === "credit_card") {
     const today = todayInTimeZone(user.timeZone);
+    const interest = await getPaymentInterest(db, movement.id);
     return (
       <Screen>
         <ItemHeader
@@ -128,6 +136,7 @@ async function Movement({ params, searchParams }: Props) {
             />
           }
         />
+        <PaymentSplit movement={movement} interest={interest} currency={user.currency} />
         <CardPaymentForm
           action={saveCardPayment.bind(null, movement.id, back)}
           pockets={ADVANCE_POCKETS}
@@ -164,27 +173,6 @@ async function Movement({ params, searchParams }: Props) {
         ]}
         note="Lo anotó la app el día del cobro: la tarjeta pagó el gasto fijo y la deuda subió. Lo que tenías apartado en su bolsillo pasó a la cuota de la tarjeta. Si el banco cobró otro valor, cuadra la tarjeta."
         link={{ href: DEBTS_PATH, label: "Ver la tarjeta" }}
-      />
-    );
-  }
-
-  // Los intereses que cubrió un pago de la tarjeta o de una deuda: los calcula la app.
-  if (movement.origin === "statement" && movement.parent_id !== null) {
-    const ofDebt = movement.pockets?.kind === "debt" ? movement.pockets.debt_id : null;
-    return (
-      <AutomaticDetail
-        title={movement.description ?? "Intereses"}
-        back={back}
-        rows={[
-          ["Valor", formatMoney(movement.amount, { currency: user.currency })],
-          ["Fecha", dayLabel(movement.occurred_on, todayInTimeZone(user.timeZone))],
-        ]}
-        note="Es la parte de tu pago que se fue en intereses. La app la anota sola para que la deuda baje solo por el capital. Si cambias o borras el pago, esto se ajusta solo."
-        link={
-          ofDebt
-            ? { href: debtPath(ofDebt), label: "Ver la deuda" }
-            : { href: DEBTS_PATH, label: "Ver la tarjeta" }
-        }
       />
     );
   }
@@ -542,5 +530,27 @@ function AutomaticDetail({
         {link.label}
       </Link>
     </Screen>
+  );
+}
+
+/** De un pago de tarjeta o de deuda: cuánto bajó la deuda (capital) y cuánto fue en intereses. */
+function PaymentSplit({
+  movement,
+  interest,
+  currency,
+}: {
+  movement: MovementRow;
+  interest: number;
+  currency: string;
+}) {
+  if (interest <= 0) return null;
+  const money = (amount: number) => formatMoney(amount, { currency });
+  return (
+    <p className="rounded-[24px] bg-card px-5 py-4 text-muted-foreground">
+      De este pago,{" "}
+      <span className="font-semibold text-foreground">{money(movement.amount - interest)}</span>{" "}
+      bajaron la deuda y <span className="font-semibold text-foreground">{money(interest)}</span>{" "}
+      fueron intereses.
+    </p>
   );
 }

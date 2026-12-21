@@ -102,16 +102,19 @@ async function Debts() {
   return (
     <Screen>
       <div className="flex flex-col gap-3 text-[15px] leading-[1.35]">
-        <AppHeader name={user.name} title="Deudas" />
-        <div className="-mt-1 flex justify-end">
-          <Link
-            href={NEW_DEBT_PATH}
-            className="flex h-11 items-center gap-1.5 rounded-full bg-primary px-4 font-semibold text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            <Plus aria-hidden="true" className="size-[18px]" />
-            Nueva deuda
-          </Link>
-        </div>
+        <AppHeader
+          name={user.name}
+          title="Deudas"
+          action={
+            <Link
+              href={NEW_DEBT_PATH}
+              className="flex h-11 items-center gap-1 rounded-full bg-primary pr-3.5 pl-2.5 text-sm font-semibold text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <Plus aria-hidden="true" className="size-4" />
+              Nueva deuda
+            </Link>
+          }
+        />
 
         <section className={cn("flex flex-col gap-1 rounded-[28px] border p-5", state.card)}>
           <p className={state.text}>Hoy debes en total</p>
