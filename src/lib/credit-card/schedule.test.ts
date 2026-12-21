@@ -5,11 +5,11 @@ import { parseIsoDate, type CalendarDate } from "@/lib/dates";
 import {
   cardReserve,
   cardSetAside,
+  cardStatus,
   firstDueDate,
   installment,
-  itemStatus,
-  nextCardPayment,
   type CardItem,
+  type CardPayment,
 } from "./schedule";
 
 const d = (text: string) => parseIsoDate(text) as CalendarDate;
@@ -22,8 +22,21 @@ const item = (overrides: Partial<CardItem>): CardItem => ({
   installmentsCount: 1,
   startsOn: d("2026-11-20"),
   isInitial: false,
+  heldInFull: false,
   ...overrides,
 });
+let paymentId = 0;
+const pay = (amount: number, paidOn: string): CardPayment => ({
+  id: `pago-${++paymentId}`,
+  amount,
+  paidOn: d(paidOn),
+});
+const status = (
+  items: CardItem[],
+  today: string,
+  payments: CardPayment[] = [],
+  debt = 10_000_000,
+) => cardStatus({ terms, items, payments, debt }, d(today));
 
 describe("firstDueDate", () => {
   it("una compra entra al próximo corte y se paga el día de pago siguiente", () => {
@@ -64,107 +77,146 @@ describe("installment", () => {
     expect(capital.reduce((a, b) => a + b)).toBe(100_000);
   });
 
-  it("un plan mensual cobra siempre su valor", () => {
-    expect(installment(item({ kind: "subscription", principal: 45_000 }), 9, 3)).toBe(45_000);
+  it("la tasa registrada cambia el interés frente a la estimada", () => {
+    const plan = item({ principal: 360_000, installmentsCount: 3 });
+    expect(installment(plan, 1, 2.5)).toBe(129_000);
   });
 });
 
-describe("itemStatus", () => {
-  const plan = item({ principal: 300_000, installmentsCount: 3, startsOn: d("2026-10-20") });
+describe("pagos de la tarjeta", () => {
+  const plan = item({ principal: 360_000, installmentsCount: 3, startsOn: d("2026-11-20") });
 
-  it("cuenta como pagadas las cuotas cuya fecha ya pasó", () => {
-    const status = itemStatus(plan, terms, d("2026-12-01"));
-    expect(status.paid).toBe(1);
-    expect(status.remaining).toBe(200_000);
-    expect(status.next).toEqual({ number: 2, dueOn: d("2026-12-11"), amount: 106_000 });
+  it("sin pago, la cuota vencida sigue pendiente y queda atrasada", () => {
+    const { items, next } = status([plan], "2026-12-20");
+    expect(items[0].paid).toBe(0);
+    expect(items[0].late).toBe(130_800);
+    // La cuota de enero aún no se factura: lo que toca pagar es la de diciembre, ya atrasada.
+    expect(next).toEqual({ dueOn: d("2026-12-11"), amount: 130_800, late: 130_800 });
   });
 
-  it("el día de pago la cuota sigue pendiente", () => {
-    expect(itemStatus(plan, terms, d("2026-12-11")).next?.number).toBe(2);
+  it("el pago exacto cubre la cuota del mes y sigue la siguiente", () => {
+    const { items, next } = status([plan], "2026-12-12", [pay(130_800, "2026-12-10")]);
+    expect(items[0].paid).toBe(1);
+    expect(items[0].remaining).toBe(240_000);
+    expect(items[0].late).toBe(0);
+    expect(next).toEqual({ dueOn: d("2027-01-11"), amount: 127_200, late: 0 });
   });
 
-  it("termina después de la última cuota", () => {
-    const status = itemStatus(plan, terms, d("2027-01-12"));
-    expect(status.finished).toBe(true);
-    expect(status.remaining).toBe(0);
-    expect(status.next).toBeNull();
+  it("un plan completo, mes a mes con interés, desaparece al pagar la última cuota", () => {
+    const payments = [pay(130_800, "2026-12-11"), pay(127_200, "2027-01-11")];
+    expect(status([plan], "2027-01-12", payments).items[0].next?.number).toBe(3);
+    const done = status([plan], "2027-02-12", [...payments, pay(123_600, "2027-02-11")]);
+    expect(done.items).toEqual([]);
+    expect(done.next).toBeNull();
   });
-});
 
-describe("nextCardPayment", () => {
+  it("pagar de más es abono: cubre las últimas cuotas y la del mes siguiente no cambia", () => {
+    const long = item({ principal: 600_000, installmentsCount: 6, startsOn: d("2026-11-20") });
+    const first = installment(long, 1, 3);
+    const last = installment(long, 6, 3);
+    const { items, next } = status([long], "2026-12-12", [pay(first + last, "2026-12-10")]);
+    expect(items[0].paid).toBe(2);
+    expect(items[0].next?.number).toBe(2);
+    expect(next?.amount).toBe(installment(long, 2, 3));
+  });
+
+  it("pagar de menos deja pendiente lo que falta de la cuota", () => {
+    const { items, next } = status([plan], "2026-12-12", [pay(100_000, "2026-12-10")]);
+    expect(items[0].paid).toBe(0);
+    expect(items[0].late).toBe(30_800);
+    expect(next?.late).toBe(30_800);
+  });
+
+  it("un pago no cubre compras hechas después de él", () => {
+    const later = item({ id: "b", principal: 50_000, startsOn: d("2026-12-01") });
+    const { items } = status([plan, later], "2026-12-02", [pay(200_000, "2026-11-28")]);
+    expect(items.find((entry) => entry.id === "b")?.paid).toBe(0);
+  });
+
   it("suma lo que vence el día más cercano", () => {
-    const today = d("2026-12-01");
     const items = [
-      itemStatus(item({ id: "a", principal: 120_000 }), terms, today),
-      itemStatus(item({ id: "b", principal: 50_000, startsOn: d("2026-11-01") }), terms, today),
-      itemStatus(item({ id: "c", principal: 80_000, startsOn: d("2026-11-30") }), terms, today),
+      item({ id: "a", principal: 120_000 }),
+      item({ id: "b", principal: 50_000, startsOn: d("2026-11-01") }),
+      item({ id: "c", principal: 80_000, startsOn: d("2026-11-30") }),
     ];
-    expect(nextCardPayment(items)).toEqual({ dueOn: d("2026-12-11"), amount: 170_000 });
-    expect(nextCardPayment([])).toBeNull();
+    expect(status(items, "2026-12-01").next).toEqual({
+      dueOn: d("2026-12-11"),
+      amount: 170_000,
+      late: 0,
+    });
+  });
+
+  it("si ya no se debe nada, no queda nada pendiente", () => {
+    const { items, next, pending } = status([plan], "2026-12-20", [], 0);
+    expect([items, pending, next]).toEqual([[], [], null]);
+  });
+
+  it("el próximo pago nunca es más que la deuda con los intereses del mes", () => {
+    expect(status([plan], "2026-12-01", [], 100_000).next?.amount).toBe(110_800);
   });
 });
 
 describe("cardReserve", () => {
   const payDays = [15, 30];
-  const old = itemStatus(
-    item({ startsOn: d("2026-11-01"), principal: 180_000 }),
-    terms,
-    d("2026-11-20"),
-  );
+  const old = item({ startsOn: d("2026-11-01"), principal: 180_000 });
+  const pendingOf = (items: CardItem[], today: string) => status(items, today).pending;
+  const reserve = (
+    items: CardItem[],
+    split: "first" | "second" | "half",
+    period: Parameters<typeof cardReserve>[0]["period"],
+    debt = 10_000_000,
+  ) => cardReserve({ pending: pendingOf(items, "2026-11-20"), debt, split, payDays, period });
+  const first = {
+    pay: { year: 2026, month: 11, slot: 1 as const },
+    startsOn: d("2026-11-13"),
+    nextPayOn: d("2026-11-30"),
+  };
+  const second = {
+    pay: { year: 2026, month: 11, slot: 2 as const },
+    startsOn: d("2026-11-30"),
+    nextPayOn: d("2026-12-15"),
+  };
 
   it("mitad y mitad: la primera quincena aparta la mitad y la segunda todo", () => {
-    const first = {
-      pay: { year: 2026, month: 11, slot: 1 as const },
-      startsOn: d("2026-11-13"),
-      nextPayOn: d("2026-11-30"),
-    };
-    const second = {
-      pay: { year: 2026, month: 11, slot: 2 as const },
-      startsOn: d("2026-11-30"),
-      nextPayOn: d("2026-12-15"),
-    };
-    expect(cardReserve({ items: [old], split: "half", payDays, period: first })).toBe(90_000);
-    expect(cardReserve({ items: [old], split: "half", payDays, period: second })).toBe(180_000);
+    expect(reserve([old], "half", first)).toBe(90_000);
+    expect(reserve([old], "half", second)).toBe(180_000);
   });
 
   it("de una sola quincena: la otra no aparta nada", () => {
-    const first = {
-      pay: { year: 2026, month: 11, slot: 1 as const },
-      startsOn: d("2026-11-13"),
-      nextPayOn: d("2026-11-30"),
-    };
-    expect(cardReserve({ items: [old], split: "second", payDays, period: first })).toBe(0);
-    expect(cardReserve({ items: [old], split: "first", payDays, period: first })).toBe(180_000);
+    expect(reserve([old], "second", first)).toBe(0);
+    expect(reserve([old], "first", first)).toBe(180_000);
   });
 
   it("lo comprado en esta quincena no la toca, salvo que venza antes del próximo pago", () => {
-    const period = {
-      pay: { year: 2026, month: 11, slot: 2 as const },
-      startsOn: d("2026-11-30"),
-      nextPayOn: d("2026-12-15"),
-    };
-    const fresh = itemStatus(item({ startsOn: d("2026-12-01") }), terms, d("2026-12-02"));
-    expect(fresh.next?.dueOn).toEqual(d("2027-01-11"));
-    expect(cardReserve({ items: [fresh], split: "first", payDays, period })).toBe(0);
-
-    const opening = itemStatus(
-      item({ startsOn: d("2026-12-01"), isInitial: true }),
-      terms,
-      d("2026-12-02"),
+    const fresh = item({ startsOn: d("2026-12-01") });
+    expect(reserve([fresh], "first", second)).toBe(0);
+    expect(reserve([item({ startsOn: d("2026-12-01"), isInitial: true })], "first", second)).toBe(
+      120_000,
     );
-    expect(cardReserve({ items: [opening], split: "first", payDays, period })).toBe(120_000);
+    const late = { ...second, nextPayOn: d("2027-01-15") };
+    expect(reserve([fresh], "first", late)).toBe(120_000);
+  });
 
-    const dueSoon = { ...fresh, next: { number: 1, dueOn: d("2026-12-11"), amount: 120_000 } };
-    expect(cardReserve({ items: [dueSoon], split: "first", payDays, period })).toBe(120_000);
+  it("el cobro de un gasto fijo se aparta completo desde el día del cobro", () => {
+    const charge = item({ startsOn: d("2026-12-01"), principal: 45_000, heldInFull: true });
+    expect(reserve([charge], "half", second)).toBe(45_000);
   });
 
   it("con pago mensual, todo sale del único pago", () => {
-    const period = {
-      pay: { year: 2026, month: 11, slot: 1 as const },
-      startsOn: d("2026-11-30"),
-      nextPayOn: d("2026-12-30"),
-    };
-    expect(cardReserve({ items: [old], split: "half", payDays: [30], period })).toBe(180_000);
+    const period = { ...first, startsOn: d("2026-11-30"), nextPayOn: d("2026-12-30") };
+    expect(
+      cardReserve({
+        pending: pendingOf([old], "2026-11-20"),
+        debt: 10_000_000,
+        split: "half",
+        payDays: [30],
+        period,
+      }),
+    ).toBe(180_000);
+  });
+
+  it("nunca aparta más de lo que se debe", () => {
+    expect(reserve([old], "first", first, 50_000)).toBe(50_000);
   });
 });
 

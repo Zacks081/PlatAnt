@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { MovementForm, TransferForm } from "@/components/movements/movement-form";
 import { ItemHeader, Screen, ScreenFallback } from "@/components/onboarding/screen";
+import { getCardData } from "@/lib/credit-card/data";
 import { getLastUsed, openApp } from "@/lib/movements/data";
 import { movementFormData } from "@/lib/movements/form-data";
 import { safeReturnPath } from "@/lib/movements/validation";
@@ -54,9 +55,10 @@ async function Register({ params, searchParams }: Props) {
     );
   }
 
-  const [form, lastUsed] = await Promise.all([
+  const [form, lastUsed, card] = await Promise.all([
     movementFormData(db, user, kind),
     getLastUsed(db, kind),
+    kind === "expense" ? getCardData(db, user.timeZone) : null,
   ]);
 
   // Para registrar en segundos: la última categoría y el último bolsillo, si siguen disponibles.
@@ -78,6 +80,7 @@ async function Register({ params, searchParams }: Props) {
         pockets={form.pockets}
         cardPocketId={form.cardPocketId}
         cardRate={form.cardRate}
+        card={card && { terms: card.terms, items: card.items, payments: card.payments }}
         today={form.today}
         minDate={form.minDate}
         initial={{

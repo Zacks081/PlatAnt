@@ -50,3 +50,8 @@ export function reconciliation(expected: number, actual: number): Reconciliation
 export function reconciliationLabel(kind: "expense" | "income"): string {
   return kind === "expense" ? "Gasto sin registrar" : "Ingreso sin registrar";
 }
+
+/** Nombre que lleva en el historial un movimiento del cuadre de la tarjeta. */
+export function cardReconciliationLabel(kind: "expense" | "income"): string {
+  return kind === "expense" ? "Intereses y cargos" : "Ajuste a favor";
+}

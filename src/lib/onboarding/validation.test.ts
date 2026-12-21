@@ -93,6 +93,7 @@ describe("gasto fijo", () => {
     newCategory: "",
     dueDay: "5",
     split: "first",
+    paidWith: "account",
   };
 
   it("acepta uno válido y limpia el nombre", () => {
@@ -103,6 +104,7 @@ describe("gasto fijo", () => {
       newCategory: "",
       dueDay: 5,
       split: "first",
+      paidWith: "account",
     });
   });
 
@@ -114,6 +116,7 @@ describe("gasto fijo", () => {
       newCategory: "",
       dueDay: "",
       split: "",
+      paidWith: "account",
     });
     expect(Object.keys(errors).sort()).toEqual(["amount", "categoryId", "dueDay", "name", "split"]);
   });
@@ -178,15 +181,15 @@ describe("lo que se debe en la tarjeta", () => {
     }
   });
 
-  it("un plan mensual no pide cuotas: queda con 1", () => {
+  it("ya no acepta planes mensuales: son gastos fijos con tarjeta", () => {
     expect(
-      planSchema.parse({
+      planSchema.safeParse({
         principal: "25.000",
         name: "Música",
         kind: "subscription",
-        installmentsCount: "",
-      }),
-    ).toEqual({ principal: 25_000, name: "Música", kind: "subscription", installmentsCount: 1 });
+        installmentsCount: "1",
+      }).success,
+    ).toBe(false);
   });
 
   it("rechaza un tipo inventado", () => {

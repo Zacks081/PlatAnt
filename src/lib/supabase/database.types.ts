@@ -91,14 +91,14 @@ isOneToOne: false
                   ]
                 },"fixed_expenses": {
                   Row: {
-                    "active": boolean,"amount": number,"category_id": string,"created_at": string,"due_day": number,"id": string,"name": string,"split": Database["public"]['Enums']["expense_split"],"updated_at": string,"user_id": string
+                    "active": boolean,"amount": number,"card_from": string | null,"category_id": string,"created_at": string,"due_day": number,"id": string,"name": string,"split": Database["public"]['Enums']["expense_split"],"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"amount": number,"category_id": string,"created_at"?: string,"due_day": number,"id"?: string,"name": string,"split"?: Database["public"]['Enums']["expense_split"],"updated_at"?: string,"user_id"?: string
+                    "active"?: boolean,"amount": number,"card_from"?: string | null,"category_id": string,"created_at"?: string,"due_day": number,"id"?: string,"name": string,"split"?: Database["public"]['Enums']["expense_split"],"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "active"?: boolean,"amount"?: number,"category_id"?: string,"created_at"?: string,"due_day"?: number,"id"?: string,"name"?: string,"split"?: Database["public"]['Enums']["expense_split"],"updated_at"?: string,"user_id"?: string
+                    "active"?: boolean,"amount"?: number,"card_from"?: string | null,"category_id"?: string,"created_at"?: string,"due_day"?: number,"id"?: string,"name"?: string,"split"?: Database["public"]['Enums']["expense_split"],"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -353,7 +353,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "check_pay_period_reserves":
+            "charge_card_fixed_expenses":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"check_pay_period_reserves":
 { Args: { "p_include_prior": boolean,"p_period": string }; Returns: undefined
                            },
 "delete_pay_period":

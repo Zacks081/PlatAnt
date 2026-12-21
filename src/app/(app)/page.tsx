@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { AppHeader } from "@/components/app/app-header";
 import { MovementList } from "@/components/movements/movement-list";
 import { AvailableToday, SPENDING_STATE } from "@/components/pay-periods/spending-cards";
 import { Screen, ScreenFallback } from "@/components/onboarding/screen";
-import { Wordmark } from "@/components/wordmark";
 import { buttonVariants } from "@/components/ui/button";
-import { cardStatus, getCardData } from "@/lib/credit-card/data";
-import { cardSetAside } from "@/lib/credit-card/schedule";
+import { getCardData, settleCard } from "@/lib/credit-card/data";
+import { cardSetAside, cardStatus } from "@/lib/credit-card/schedule";
 import {
   compareDates,
   formatIsoDate,
@@ -18,7 +18,6 @@ import {
 import { formatMoney } from "@/lib/money";
 import { dayLabel, onDayLabel } from "@/lib/movements/format";
 import { getMovements, getReconciliationBalance, openApp } from "@/lib/movements/data";
-import { SETTINGS_PATH } from "@/lib/onboarding/steps";
 import { getPayOverview } from "@/lib/pay-periods/data";
 import { getPeriodSpending } from "@/lib/pay-periods/spending-data";
 import { inDaysLabel, QUINCENA_PATH } from "@/lib/pay-periods/summary";
@@ -40,6 +39,7 @@ export default function HomePage() {
 
 async function Home() {
   const { user, db } = await openApp();
+  await settleCard(db, user.timeZone);
   // Lo que hay de verdad en cada lado, incluida la plata apartada en los bolsillos.
   const [account, cash, recent, pay, card] = await Promise.all([
     getReconciliationBalance(db, "account"),
@@ -65,21 +65,7 @@ async function Home() {
   return (
     <Screen>
       <div className="flex flex-col gap-3 text-[15px] leading-[1.35]">
-        <header className="flex items-center justify-between pb-1 pl-2">
-          <Wordmark className="text-[21px]" />
-          <Link
-            href={SETTINGS_PATH}
-            aria-label="Perfil y ajustes"
-            className="flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            <span
-              aria-hidden="true"
-              className="flex size-9 items-center justify-center rounded-full bg-secondary text-sm font-semibold"
-            >
-              {user.name.charAt(0).toUpperCase()}
-            </span>
-          </Link>
-        </header>
+        <AppHeader name={user.name} title="Inicio" />
 
         <section
           className={cn(

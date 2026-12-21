@@ -1,31 +1,84 @@
 import "server-only";
 
-import { parseIsoDate, todayInTimeZone, type CalendarDate } from "@/lib/dates";
+import { formatIsoDate, parseIsoDate, todayInTimeZone, type CalendarDate } from "@/lib/dates";
 import type { Db } from "@/lib/movements/data";
+import { FEES_CATEGORY } from "@/lib/movements/validation";
 import type { ExpenseSplit } from "@/lib/onboarding/estimate";
 
-import { itemStatus, nextCardPayment, type CardItem, type CardTerms } from "./schedule";
+import { cardDues, type Card, type CardItem, type CardPayment } from "./schedule";
 
-/** Nombre de lo que entró a la tarjeta sin plan de cuotas, según de dónde salió. */
-const LOOSE_NAMES: Record<string, string> = {
-  opening_balance: "Saldo anterior",
-  statement: "Cargos del banco",
-  reconciliation: "Intereses y cargos",
-};
-
-export type CardData = {
+export type CardData = Card & {
   id: string;
   pocketId: string;
-  terms: CardTerms;
   rateIsEstimated: boolean;
   split: ExpenseSplit;
-  items: CardItem[];
 };
 
+const INTEREST_NAME = "Intereses de la tarjeta";
+
 /**
- * La tarjeta con todo lo que se paga en ella: los planes de cuotas (compras, avances, planes
- * mensuales y lo que venía de antes) y lo que entró sin plan (el saldo con el que empezó y los
- * cargos del banco), que se paga completo en el próximo pago. `null` si no hay tarjeta.
+ * Pone al día la tarjeta antes de leer saldos, para que lo que se muestra ya lo incluya:
+ * - anota los cobros de los gastos fijos que se pagan con ella y que ya llegaron;
+ * - anota en la tarjeta los intereses que cubrió cada pago. Así un pago baja la deuda solo por
+ *   el capital, como en el banco, sin tener que cuadrar cada mes. Los intereses de cada pago
+ *   cuelgan de él: si el pago se borra, se borran con él; si cambia algo, se recalculan.
+ */
+export async function settleCard(db: Db, timeZone: string) {
+  const { error } = await db.rpc("charge_card_fixed_expenses");
+  if (error) throw new Error("No se pudieron anotar los cobros de la tarjeta.");
+
+  const card = await getCardData(db, timeZone);
+  if (!card || card.payments.length === 0) return;
+  const { interest } = cardDues(card.items, card.terms, card.payments);
+  const [existing, fees] = await Promise.all([
+    db
+      .from("movements")
+      .select("id, amount, occurred_on, parent_id")
+      .eq("origin", "statement")
+      .in(
+        "parent_id",
+        card.payments.map((payment) => payment.id),
+      ),
+    db
+      .from("categories")
+      .select("id")
+      .eq("kind", "expense")
+      .eq("name", FEES_CATEGORY)
+      .maybeSingle(),
+  ]);
+  if (existing.error) throw new Error("No se pudieron cargar los intereses de la tarjeta.");
+
+  for (const payment of card.payments) {
+    const amount = interest.get(payment.id) ?? 0;
+    const date = formatIsoDate(payment.paidOn);
+    const row = existing.data.find((movement) => movement.parent_id === payment.id);
+    const result = !row
+      ? amount > 0
+        ? await db.from("movements").insert({
+            kind: "expense",
+            origin: "statement",
+            amount,
+            occurred_on: date,
+            pocket_id: card.pocketId,
+            category_id: fees.data?.id ?? null,
+            description: INTEREST_NAME,
+            parent_id: payment.id,
+          })
+        : null
+      : amount === 0
+        ? await db.from("movements").delete().eq("id", row.id)
+        : row.amount !== amount || row.occurred_on !== date
+          ? await db.from("movements").update({ amount, occurred_on: date }).eq("id", row.id)
+          : null;
+    if (result?.error) throw new Error("No se pudieron anotar los intereses de la tarjeta.");
+  }
+}
+
+/**
+ * La tarjeta con todo lo que se paga en ella: los planes de cuotas (compras, avances y lo que
+ * venía de antes), lo que entró sin plan (el saldo con el que empezó y los cobros de los gastos
+ * fijos), los pagos y la deuda de hoy. `null` si no hay tarjeta.
+ * Los cuadres no son cuotas: corrigen la deuda, y los intereses ya van en las cuotas.
  */
 export async function getCardData(db: Db, timeZone: string): Promise<CardData | null> {
   const { data: card, error } = await db
@@ -35,54 +88,74 @@ export async function getCardData(db: Db, timeZone: string): Promise<CardData | 
   if (error) throw new Error("No se pudo cargar la tarjeta.");
   if (!card) return null;
 
-  const [plans, loose] = await Promise.all([
+  const [plans, movements, balance] = await Promise.all([
     db
       .from("installment_plans")
       .select(
         "id, name, kind, principal, installments_count, is_initial, created_at, movements(occurred_on, description, categories(name))",
       )
       .eq("credit_card_id", card.id)
+      .in("kind", ["purchase", "advance"])
       .order("created_at"),
     db
       .from("movements")
-      .select("id, amount, origin, occurred_on, description, installment_plans(id)")
-      .eq("pocket_id", card.pocket_id)
-      .eq("kind", "expense")
-      .order("occurred_on"),
+      .select(
+        "id, kind, amount, origin, occurred_on, description, pocket_id, installment_plans(id)",
+      )
+      .or(`pocket_id.eq.${card.pocket_id},to_pocket_id.eq.${card.pocket_id}`)
+      .in("origin", ["manual", "opening_balance"])
+      .order("occurred_on")
+      .order("created_at"),
+    db.rpc("pocket_balance", { p_pocket: card.pocket_id }),
   ]);
-  if (plans.error || loose.error) throw new Error("No se pudo cargar la tarjeta.");
+  if (plans.error || movements.error || balance.error) {
+    throw new Error("No se pudo cargar la tarjeta.");
+  }
 
   const dateOf = (iso: string) => parseIsoDate(iso) as CalendarDate;
   const items: CardItem[] = plans.data.map((plan) => ({
     id: plan.id,
     // Una compra se reconoce por su descripción o, si no tiene, por su categoría.
     name: plan.movements?.description || plan.movements?.categories?.name || plan.name,
-    kind: plan.kind,
+    kind: plan.kind === "advance" ? "advance" : "purchase",
     principal: plan.principal,
     installmentsCount: plan.installments_count,
     startsOn: plan.movements
       ? dateOf(plan.movements.occurred_on)
       : todayInTimeZone(timeZone, new Date(plan.created_at)),
     isInitial: plan.is_initial,
+    heldInFull: false,
   }));
 
   // Lo que se debía al empezar ya incluye los planes que venían de antes.
   const initialDebt = plans.data
-    .filter((plan) => plan.is_initial && plan.kind !== "subscription")
+    .filter((plan) => plan.is_initial)
     .reduce((total, plan) => total + plan.principal, 0);
-  for (const movement of loose.data) {
-    if (movement.installment_plans.length > 0) continue;
+  const payments: CardPayment[] = [];
+  for (const movement of movements.data) {
+    if (movement.kind === "transfer" && movement.pocket_id !== card.pocket_id) {
+      payments.push({
+        id: movement.id,
+        amount: movement.amount,
+        paidOn: dateOf(movement.occurred_on),
+      });
+      continue;
+    }
+    // Lo que tiene plan ya está arriba; un ingreso en la tarjeta (un reembolso) solo baja la deuda.
+    if (movement.installment_plans.length > 0 || movement.kind === "income") continue;
     const opening = movement.origin === "opening_balance";
     const principal = opening ? movement.amount - initialDebt : movement.amount;
     if (principal <= 0) continue;
     items.push({
       id: movement.id,
-      name: LOOSE_NAMES[movement.origin] ?? movement.description ?? "Compra",
+      name: opening ? "Saldo anterior" : (movement.description ?? "Compra"),
       kind: "purchase",
       principal,
       installmentsCount: 1,
       startsOn: dateOf(movement.occurred_on),
       isInitial: opening,
+      // Un traslado de la tarjeta sin plan es el cobro de un gasto fijo.
+      heldInFull: movement.kind === "transfer",
     });
   }
 
@@ -97,13 +170,7 @@ export async function getCardData(db: Db, timeZone: string): Promise<CardData | 
     rateIsEstimated: card.rate_is_estimated,
     split: card.split,
     items,
+    payments,
+    debt: -Number(balance.data),
   };
-}
-
-/** Cómo va cada cosa de la tarjeta en una fecha, y cuánto y cuándo es el próximo pago. */
-export function cardStatus(card: CardData, today: CalendarDate) {
-  const items = card.items
-    .map((item) => itemStatus(item, card.terms, today))
-    .filter((item) => !item.finished);
-  return { items, next: nextCardPayment(items) };
 }

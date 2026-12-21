@@ -54,7 +54,7 @@ export async function getFixedPockets(db: Db) {
 export async function getFixedPocket(db: Db, fixedExpenseId: string) {
   const { data: row, error } = await db
     .from("pockets")
-    .select(`id, fixed_expenses(${FIXED_FIELDS}, category_id)`)
+    .select(`id, fixed_expenses(${FIXED_FIELDS}, category_id, card_from)`)
     .eq("fixed_expense_id", fixedExpenseId)
     .is("archived_at", null)
     .maybeSingle();

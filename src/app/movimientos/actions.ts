@@ -9,8 +9,11 @@ import { setFlash } from "@/lib/flash";
 import { firstFieldErrors, readForm, type FormState } from "@/lib/forms";
 import { formatMoney } from "@/lib/money";
 import { getBalances, openApp, type Db, type MovementKind } from "@/lib/movements/data";
+import { settleCard } from "@/lib/credit-card/data";
+import { DEBTS_PATH } from "@/lib/credit-card/paths";
 import {
   advanceSchema,
+  cardPaymentSchema,
   categorySchema,
   movementSchema,
   OTHER_CATEGORIES,
@@ -238,6 +241,8 @@ export async function saveMovement(
   });
   if (planError) return { message: SAVE_ERROR, values };
 
+  // Con una compra nueva cambia cuánto de cada pago de la tarjeta fue interés.
+  if (isCard) await settleCard(db, user.timeZone);
   const warning = kind === "expense" ? await negativeWarning(db, [pocket.kind]) : "";
   await setFlash(
     `${kind === "expense" ? "Gasto" : "Ingreso"} de ${formatMoney(movement.amount, { currency: user.currency })} ${id ? "actualizado" : "guardado"}${warning}`,
@@ -492,4 +497,105 @@ export async function saveAdvance(
     `Avance de ${formatMoney(advance.amount, { currency: user.currency })} ${id ? "actualizado" : "guardado"}`,
   );
   finish(safeReturnPath(back));
+}
+
+// --- Pago y cuadre de la tarjeta ----------------------------------------------
+
+/**
+ * Guardar un pago de la tarjeta: un traslado de la cuenta o el efectivo a la tarjeta. No cuenta
+ * como gasto: la plata baja por todo el pago y la deuda solo por el capital, porque los intereses
+ * que cubrió quedan anotados en la tarjeta. Lo que pasa de la cuota es abono a capital.
+ */
+export async function saveCardPayment(
+  id: string | null,
+  back: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { user, db } = await openApp();
+  const values = readForm(formData, ["amount", "pocket", "date"]);
+
+  const parsed = cardPaymentSchema.safeParse(values);
+  if (!parsed.success) return { errors: firstFieldErrors(parsed.error), values };
+  const payment = parsed.data;
+  if (compareDates(payment.date, todayInTimeZone(user.timeZone)) > 0) {
+    return { errors: { date: "La fecha no puede ser después de hoy." }, values };
+  }
+
+  const [{ data: card }, { data: source }] = await Promise.all([
+    db.from("credit_cards").select("pocket_id").maybeSingle(),
+    db.from("pockets").select("id").eq("kind", payment.pocket).maybeSingle(),
+  ]);
+  if (!card) return { message: "Primero registra tu tarjeta en Ajustes.", values };
+  if (!source) return { errors: { pocket: "Elige de dónde salió." }, values };
+
+  const row = {
+    amount: payment.amount,
+    occurred_on: formatIsoDate(payment.date),
+    pocket_id: source.id,
+  };
+  const saved = id
+    ? await db
+        .from("movements")
+        .update(row)
+        .eq("id", idSchema.parse(id))
+        .eq("kind", "transfer")
+        .eq("to_pocket_id", card.pocket_id)
+        .select("id")
+        .maybeSingle()
+    : await db
+        .from("movements")
+        .insert({ ...row, kind: "transfer", origin: "manual", to_pocket_id: card.pocket_id })
+        .select("id")
+        .single();
+  if (saved.error) return { message: SAVE_ERROR, values };
+  if (!saved.data) return { message: "Ese pago ya no existe.", values };
+  // Separa los intereses del pago: la deuda baja solo por el capital.
+  await settleCard(db, user.timeZone);
+
+  const warning = await negativeWarning(db, [payment.pocket]);
+  await setFlash(
+    `Pago de la tarjeta de ${formatMoney(payment.amount, { currency: user.currency })} ${id ? "actualizado" : "guardado"}${warning}`,
+  );
+  finish(safeReturnPath(back));
+}
+
+/**
+ * Cuadre de la tarjeta: se escribe cuánto dice el banco que se debe. Si es más de lo que
+ * calcula la app, la diferencia queda como «intereses y cargos»; si es menos, como un ajuste a
+ * favor. El saldo de la tarjeta es la deuda en negativo.
+ */
+export async function reconcileCard(_previous: FormState, formData: FormData): Promise<FormState> {
+  const { user, db } = await openApp();
+  const values = readForm(formData, ["actual", "expected"]);
+
+  const parsed = reconcileSchema.safeParse(values);
+  if (!parsed.success) {
+    return { errors: { actual: "Escribe cuánto dice el banco que debes." }, values };
+  }
+  const { actual, expected } = parsed.data;
+
+  const { data: difference, error } = await db.rpc("reconcile_pocket", {
+    p_kind: "credit_card",
+    p_expected: expected,
+    p_actual: -actual,
+  });
+  if (error?.code === "PA409") {
+    revalidatePath("/", "layout");
+    return {
+      message: "Tu deuda cambió mientras cuadrabas. Revisa la diferencia y vuelve a confirmar.",
+      values: { actual: values.actual },
+    };
+  }
+  if (error || difference === null) return { message: SAVE_ERROR, values };
+
+  const money = formatMoney(Math.abs(difference), { currency: user.currency });
+  await setFlash(
+    difference === 0
+      ? "Todo en orden: tu tarjeta ya cuadraba"
+      : difference < 0
+        ? `Tarjeta cuadrada: intereses y cargos de ${money}`
+        : `Tarjeta cuadrada: ajuste a favor de ${money}`,
+  );
+  finish(DEBTS_PATH);
 }

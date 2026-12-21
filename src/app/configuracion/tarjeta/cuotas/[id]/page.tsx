@@ -50,6 +50,7 @@ async function Plan({ params }: Props) {
             installmentsCount: plan.installments_count,
           }
         }
+        rate={{ monthly: Number(card.monthly_rate), estimated: card.rate_is_estimated }}
       />
     </Screen>
   );

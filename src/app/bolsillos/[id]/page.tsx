@@ -8,6 +8,7 @@ import { z } from "zod";
 import { ItemHeader, Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { todayInTimeZone } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
+import { settleCard } from "@/lib/credit-card/data";
 import { openApp } from "@/lib/movements/data";
 import { dayLabel, onDayLabel } from "@/lib/movements/format";
 import { safeReturnPath } from "@/lib/movements/validation";
@@ -46,6 +47,7 @@ async function FixedPocket({ params, searchParams }: Props) {
   const back = safeReturnPath([(await searchParams).volver].flat()[0] ?? QUINCENA_PATH);
 
   const { user, db } = await openApp();
+  await settleCard(db, user.timeZone);
   const pocket = await getFixedPocket(db, id);
   if (!pocket) notFound();
 
@@ -60,11 +62,13 @@ async function FixedPocket({ params, searchParams }: Props) {
   });
   const path = fixedPocketPath(id);
 
+  // Con tarjeta no se paga desde aquí: la app anota el cobro sola el día de pago.
+  const onCard = fixed.card_from !== null;
   const actions = [
     { slug: "apartar", label: "Apartar", Icon: Plus },
     { slug: "sacar", label: "Sacar", Icon: Minus },
     { slug: "pagar", label: "Pagar", Icon: Check },
-  ] as const;
+  ].filter((action) => !onCard || action.slug !== "pagar");
 
   return (
     <Screen>
@@ -115,7 +119,12 @@ async function FixedPocket({ params, searchParams }: Props) {
               />
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
-              {progress.ready ? (
+              {onCard ? (
+                <>
+                  Se paga con la tarjeta: el día {fixed.due_day} la app lo anota sola y lo apartado
+                  pasa a la cuota de la tarjeta.
+                </>
+              ) : progress.ready ? (
                 <span className="font-semibold text-libre">Listo para pagar.</span>
               ) : (
                 <>
@@ -130,7 +139,10 @@ async function FixedPocket({ params, searchParams }: Props) {
         )}
       </section>
 
-      <nav aria-label="Qué hacer con el bolsillo" className="grid grid-cols-3 gap-2.5">
+      <nav
+        aria-label="Qué hacer con el bolsillo"
+        className={cn("grid gap-2.5", onCard ? "grid-cols-2" : "grid-cols-3")}
+      >
         {actions.map(({ slug, label, Icon }) => (
           <Link
             key={slug}
