@@ -17,7 +17,10 @@ import { buildSummary, insightAction, unknownAmounts, type InsightRow } from "./
 
 export type Insight = { kind: "first" | "daily"; body: string };
 
-/** El resumen de las finanzas del usuario, con las mismas cuentas de Inicio. */
+/**
+ * El resumen de las finanzas del usuario, con las mismas cuentas de Inicio, y las cifras de la
+ * quincena para las cuentas del chat.
+ */
 export async function getSummary(db: Db, user: CurrentUser) {
   const [account, cash, pay, card, debts, goals, alerts] = await Promise.all([
     getReconciliationBalance(db, "account"),
@@ -31,7 +34,7 @@ export async function getSummary(db: Db, user: CurrentUser) {
   const spending = pay.period
     ? await getPeriodSpending(db, user, pay.period.id, formatIsoDate(pay.today), card, debts, goals)
     : null;
-  return buildSummary({
+  const summary = buildSummary({
     today: pay.today,
     currency: user.currency,
     name: user.name,
@@ -46,6 +49,7 @@ export async function getSummary(db: Db, user: CurrentUser) {
     })),
     alerts,
   });
+  return { ...summary, spending, today: pay.today };
 }
 
 /** Pide el texto y lo descarta si menciona una cifra que no está en el resumen. */
@@ -60,6 +64,21 @@ async function writeInsight(db: Db, user: CurrentUser, kind: Insight["kind"]) {
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Otra visita lo está pidiendo: se espera a que termine (Gemini puede tardar varios segundos). */
+async function waitForReady(db: Db, today: string): Promise<Insight | null> {
+  for (let wait = 0; wait < 90; wait++) {
+    await sleep(1000);
+    const { data } = await db
+      .from("ai_insights")
+      .select("kind, status, body")
+      .eq("on_date", today)
+      .maybeSingle();
+    if (data?.status === "ready") return { kind: data.kind as Insight["kind"], body: data.body! };
+    if (data?.status !== "pending") return null;
+  }
+  return null;
+}
 
 /**
  * El consejo de hoy (o el primer análisis, si es el primero). Se pide a Gemini una sola vez por
@@ -78,17 +97,7 @@ export async function getTodayInsight(db: Db, user: CurrentUser): Promise<Insigh
   const row = latest?.on_date === today ? latest : null;
 
   const action = insightAction(row as InsightRow | null, new Date());
-  // Otra visita lo está pidiendo: se espera un rato a que termine.
-  for (let wait = 0; action === "wait" && wait < 15; wait++) {
-    await sleep(1000);
-    const { data } = await db
-      .from("ai_insights")
-      .select("on_date, kind, status, body, updated_at")
-      .eq("on_date", today)
-      .maybeSingle();
-    if (data?.status === "ready") return { kind: data.kind as Insight["kind"], body: data.body! };
-    if (data?.status !== "pending") return null;
-  }
+  if (action === "wait") return waitForReady(db, today);
   if (action === "show") return { kind: row!.kind as Insight["kind"], body: row!.body! };
   if (action !== "create" && action !== "retry") return null;
 
@@ -103,7 +112,8 @@ export async function getTodayInsight(db: Db, user: CurrentUser): Promise<Insigh
           .eq("on_date", today)
           .eq("updated_at", row!.updated_at)
           .select("on_date");
-  if (claim.error || claim.data.length === 0) return null;
+  // Otra visita tomó el turno un instante antes: se espera su resultado.
+  if (claim.error || claim.data.length === 0) return waitForReady(db, today);
 
   const finish = (fields: { status: "ready" | "failed"; body?: string; model?: string }) =>
     db

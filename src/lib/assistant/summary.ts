@@ -52,7 +52,7 @@ const MONTHS = [
   "noviembre",
   "diciembre",
 ];
-const longDate = ({ year, month, day }: CalendarDate) => {
+export const longDate = ({ year, month, day }: CalendarDate) => {
   const name = new Intl.DateTimeFormat("es-CO", { weekday: "long", timeZone: "UTC" }).format(
     new Date(Date.UTC(year, month - 1, day)),
   );

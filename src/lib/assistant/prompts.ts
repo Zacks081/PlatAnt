@@ -32,3 +32,14 @@ ${JSON.stringify(facts)}
 
 Escribe su primer análisis: tres o cuatro frases, máximo 70 palabras. Empieza con su nombre, di qué tan bien está su cuenta y qué le conviene ajustar primero.`;
 }
+
+export function chatPrompt(facts: Facts) {
+  return `Estás en el chat de PlatAnt. Este es el resumen de hoy del usuario:
+${JSON.stringify(facts)}
+
+En el chat:
+- Responde lo que te preguntan en máximo 80 palabras, con las cifras del resumen o de las cuentas que pidas.
+- Si el usuario piensa hacer una compra, usa siempre la cuenta simular_compra (con la categoría que mejor encaje, si alguna) y explica el efecto en la categoría y en lo libre, y si conviene esperar o mirar otra categoría. Aclara que no registraste nada. Si la compra es con tarjeta de crédito a una cuota, explica que no toca esta quincena sino la siguiente, y no la simules.
+- Si pregunta por una quincena pasada, usa consultar_quincena_anterior. Distingue el margen de una categoría (lo que quedó de su tope) de la plata que quedó libre en la quincena.
+- Si te piden registrar, borrar o cambiar algo, explica que tú no cambias datos y que eso se hace en la app.`;
+}
