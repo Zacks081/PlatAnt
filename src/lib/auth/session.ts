@@ -21,6 +21,36 @@ export type CurrentUser = {
   payDays: number[];
 };
 
+/** Columnas del perfil que arman un CurrentUser. */
+export const PROFILE_COLUMNS =
+  "name, currency, time_zone, pay_frequency, onboarding_completed, onboarding_step, monthly_income, pay_days";
+
+type ProfileRow = Pick<
+  Database["public"]["Tables"]["profiles"]["Row"],
+  | "name"
+  | "currency"
+  | "time_zone"
+  | "pay_frequency"
+  | "onboarding_completed"
+  | "onboarding_step"
+  | "monthly_income"
+  | "pay_days"
+>;
+
+export function toCurrentUser(id: string, profile: ProfileRow): CurrentUser {
+  return {
+    id,
+    name: profile.name,
+    currency: profile.currency,
+    timeZone: profile.time_zone,
+    payFrequency: profile.pay_frequency,
+    onboardingCompleted: profile.onboarding_completed,
+    onboardingStep: profile.onboarding_step,
+    monthlyIncome: profile.monthly_income,
+    payDays: profile.pay_days,
+  };
+}
+
 /**
  * El usuario que hace la petición, con su perfil. Si no hay sesión, manda al login.
  * Toda página interna y toda acción deben pasar por aquí antes de tocar datos:
@@ -40,9 +70,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
 
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select(
-      "name, currency, time_zone, pay_frequency, onboarding_completed, onboarding_step, monthly_income, pay_days",
-    )
+    .select(PROFILE_COLUMNS)
     .eq("id", userId)
     .maybeSingle();
 
@@ -51,17 +79,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
     throw new Error("No se pudo cargar el perfil del usuario.");
   }
 
-  return {
-    id: userId,
-    name: profile.name,
-    currency: profile.currency,
-    timeZone: profile.time_zone,
-    payFrequency: profile.pay_frequency,
-    onboardingCompleted: profile.onboarding_completed,
-    onboardingStep: profile.onboarding_step,
-    monthlyIncome: profile.monthly_income,
-    payDays: profile.pay_days,
-  };
+  return toCurrentUser(userId, profile);
 });
 
 /**

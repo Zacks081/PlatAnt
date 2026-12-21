@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
 import { BackLink, Screen, ScreenFallback } from "@/components/onboarding/screen";
+import { getAlertSettings } from "@/lib/alerts/data";
 import { requireOnboardedUser } from "@/lib/auth/session";
 import { getCard, getDebts, getFixedExpenses, getGoals } from "@/lib/onboarding/data";
 import { stepPath, type StepNumber } from "@/lib/onboarding/steps";
@@ -52,11 +53,12 @@ function StepLink({ step, label, value }: { step: StepNumber; label: string; val
 async function Settings() {
   const user = await requireOnboardedUser();
   const db = await createClient();
-  const [fixedExpenses, card, debts, goals] = await Promise.all([
+  const [fixedExpenses, card, debts, goals, alertSettings] = await Promise.all([
     getFixedExpenses(db),
     getCard(db),
     getDebts(db),
     getGoals(db),
+    getAlertSettings(db),
   ]);
   const count = (items: unknown[]) => (items.length > 0 ? String(items.length) : "Ninguno");
 
@@ -107,6 +109,20 @@ async function Settings() {
           <span>Nombre de usuario</span>
           <span className="truncate text-muted-foreground">{user.name}</span>
         </div>
+        <Link
+          href="/ajustes/alertas"
+          className={`${rowClass} rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50`}
+        >
+          <span>Alertas</span>
+          <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
+            <span className="truncate">
+              {alertSettings.daysBefore === 1
+                ? "1 día antes"
+                : `${alertSettings.daysBefore} días antes`}
+            </span>
+            <ChevronRight aria-hidden="true" className="size-[18px] shrink-0" />
+          </span>
+        </Link>
         <form action={signOut}>
           <button
             type="submit"
