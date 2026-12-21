@@ -18,6 +18,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { ASSISTANT_PATH } from "@/lib/assistant/paths";
 import { DEBTS_PATH } from "@/lib/credit-card/paths";
 import { GOALS_PATH } from "@/lib/goals/paths";
 import { QUINCENA_PATH } from "@/lib/pay-periods/summary";
@@ -32,7 +33,7 @@ const SECTIONS = [
   { label: "Informes", icon: ChartPie },
   { label: "Metas", icon: Target, href: GOALS_PATH },
   { label: "Deudas", icon: CreditCard, href: DEBTS_PATH },
-  { label: "Asistente", icon: Bot },
+  { label: "Asistente", icon: Bot, href: ASSISTANT_PATH },
 ];
 
 /** Cada sección ocupa lo que mide su nombre, para que las seis quepan en un celular angosto. */
