@@ -45,9 +45,11 @@ export function MovementList({
             {items.map((movement) => {
               const kind = movement.kind;
               const isTransfer = kind === "transfer";
-              // Plata que entra o sale del bolsillo de un gasto fijo.
-              const fromFixed = movement.pockets?.kind === "fixed_expense";
-              const toFixed = movement.to_pocket?.kind === "fixed_expense";
+              // Plata que entra o sale del bolsillo de un gasto fijo o de una meta.
+              const fromFixed = ["fixed_expense", "goal"].includes(movement.pockets?.kind ?? "");
+              const toFixed = ["fixed_expense", "goal"].includes(movement.to_pocket?.kind ?? "");
+              const toGoal = movement.to_pocket?.kind === "goal";
+              const fromGoal = movement.pockets?.kind === "goal";
               const isPocketMove = isTransfer && (fromFixed || toFixed);
               const isWithdrawal = isTransfer && movement.pockets?.kind === "account";
               // Un pago de la tarjeta: plata que va de la cuenta o el efectivo a la tarjeta.
@@ -63,9 +65,13 @@ export function MovementList({
               const pocket = pocketLabel(movement.pockets);
               // En un traslado, el «nombre» es qué fue y el detalle, de dónde a dónde.
               const category = isPocketMove
-                ? toFixed
-                  ? `Apartado ${movement.to_pocket?.name ?? ""}`
-                  : `Sacado de ${movement.pockets?.name ?? ""}`
+                ? toGoal
+                  ? `Aporte a ${movement.to_pocket?.name ?? ""}`
+                  : fromGoal
+                    ? `Retiro de ${movement.pockets?.name ?? ""}`
+                    : toFixed
+                      ? `Apartado ${movement.to_pocket?.name ?? ""}`
+                      : `Sacado de ${movement.pockets?.name ?? ""}`
                 : isTransfer
                   ? isAdvance
                     ? "Avance"

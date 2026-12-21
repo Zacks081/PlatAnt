@@ -90,7 +90,7 @@ async function Pocket({ params }: Props) {
         </p>
         {reserved > 0 && (
           <p className="mt-1 text-sm text-muted-foreground">
-            Apartado en bolsillos:{" "}
+            Apartado en bolsillos y metas:{" "}
             <span className="font-semibold text-apartado">
               {formatMoney(reserved, { currency: user.currency })}
             </span>

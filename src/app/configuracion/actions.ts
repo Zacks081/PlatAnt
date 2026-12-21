@@ -19,6 +19,7 @@ import {
   incomeSchema,
   planSchema,
 } from "@/lib/onboarding/validation";
+import { GOALS_PATH } from "@/lib/goals/paths";
 import { DEBTS_PATH } from "@/lib/credit-card/paths";
 
 /**
@@ -327,38 +328,47 @@ export async function deleteDebt(id: string, back: string): Promise<void> {
 
 export async function saveGoal(
   id: string | null,
+  back: string,
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
   const { user, db } = await openStep(6);
-  const values = readForm(formData, ["targetAmount", "name", "targetDate", "split"]);
+  const values = readForm(formData, [
+    "targetAmount",
+    "name",
+    "targetDate",
+    "contribution",
+    "split",
+  ]);
 
   const parsed = goalSchema.safeParse(values);
   if (!parsed.success) return { errors: firstFieldErrors(parsed.error), values };
+  const goal = parsed.data;
 
-  if (compareDates(parsed.data.targetDate, todayInTimeZone(user.timeZone)) < 0) {
+  if (goal.targetDate && compareDates(goal.targetDate, todayInTimeZone(user.timeZone)) < 0) {
     return { errors: { targetDate: "Elige una fecha que no haya pasado." }, values };
   }
 
   const row = {
-    name: parsed.data.name,
-    target_amount: parsed.data.targetAmount,
-    target_date: formatIsoDate(parsed.data.targetDate),
-    split: parsed.data.split,
+    name: goal.name,
+    target_amount: goal.targetAmount,
+    target_date: goal.targetDate ? formatIsoDate(goal.targetDate) : null,
+    contribution: goal.contribution,
+    split: goal.split,
   };
   const { error } = id
     ? await db.from("goals").update(row).eq("id", idSchema.parse(id))
     : await db.from("goals").insert(row);
   if (error) return { ...SAVE_ERROR, values };
 
-  // Vuelve a la lista de metas, para poder agregar otra.
-  finish(stepPath(6));
+  // Vuelve a Metas, o a la lista del paso 6 para poder agregar otra.
+  finish(back === GOALS_PATH ? GOALS_PATH : stepPath(6));
 }
 
-export async function deleteGoal(id: string): Promise<void> {
+export async function deleteGoal(id: string, back: string): Promise<void> {
   const { db } = await openStep(6);
   await db.from("goals").delete().eq("id", idSchema.parse(id));
-  finish(stepPath(6));
+  finish(back === GOALS_PATH ? GOALS_PATH : stepPath(6));
 }
 
 // --- Avanzar, saltar y terminar ---------------------------------------------

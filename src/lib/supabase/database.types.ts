@@ -117,14 +117,14 @@ isOneToOne: false
                   ]
                 },"goals": {
                   Row: {
-                    "achieved_at": string | null,"created_at": string,"id": string,"name": string,"split": Database["public"]['Enums']["expense_split"],"target_amount": number,"target_date": string,"updated_at": string,"user_id": string
+                    "achieved_at": string | null,"contribution": number | null,"created_at": string,"id": string,"name": string,"split": Database["public"]['Enums']["expense_split"],"target_amount": number,"target_date": string | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "achieved_at"?: string | null,"created_at"?: string,"id"?: string,"name": string,"split"?: Database["public"]['Enums']["expense_split"],"target_amount": number,"target_date": string,"updated_at"?: string,"user_id"?: string
+                    "achieved_at"?: string | null,"contribution"?: number | null,"created_at"?: string,"id"?: string,"name": string,"split"?: Database["public"]['Enums']["expense_split"],"target_amount": number,"target_date"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "achieved_at"?: string | null,"created_at"?: string,"id"?: string,"name"?: string,"split"?: Database["public"]['Enums']["expense_split"],"target_amount"?: number,"target_date"?: string,"updated_at"?: string,"user_id"?: string
+                    "achieved_at"?: string | null,"contribution"?: number | null,"created_at"?: string,"id"?: string,"name"?: string,"split"?: Database["public"]['Enums']["expense_split"],"target_amount"?: number,"target_date"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -271,14 +271,14 @@ isOneToOne: false
                   ]
                 },"pockets": {
                   Row: {
-                    "archived_at": string | null,"created_at": string,"debt_id": string | null,"fixed_expense_id": string | null,"id": string,"kind": Database["public"]['Enums']["pocket_kind"],"name": string,"user_id": string
+                    "archived_at": string | null,"created_at": string,"debt_id": string | null,"fixed_expense_id": string | null,"goal_id": string | null,"id": string,"kind": Database["public"]['Enums']["pocket_kind"],"name": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "archived_at"?: string | null,"created_at"?: string,"debt_id"?: string | null,"fixed_expense_id"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["pocket_kind"],"name": string,"user_id"?: string
+                    "archived_at"?: string | null,"created_at"?: string,"debt_id"?: string | null,"fixed_expense_id"?: string | null,"goal_id"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["pocket_kind"],"name": string,"user_id"?: string
                   }
                   Update: {
-                    "archived_at"?: string | null,"created_at"?: string,"debt_id"?: string | null,"fixed_expense_id"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["pocket_kind"],"name"?: string,"user_id"?: string
+                    "archived_at"?: string | null,"created_at"?: string,"debt_id"?: string | null,"fixed_expense_id"?: string | null,"goal_id"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["pocket_kind"],"name"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -292,6 +292,12 @@ isOneToOne: false
       columns: ["user_id","fixed_expense_id"]
 isOneToOne: false
       referencedRelation: "fixed_expenses"
+      referencedColumns: ["user_id","id"]
+    },{
+      foreignKeyName: "pockets_goal_fkey"
+      columns: ["user_id","goal_id"]
+isOneToOne: false
+      referencedRelation: "goals"
       referencedColumns: ["user_id","id"]
     },{
       foreignKeyName: "pockets_user_id_fkey"

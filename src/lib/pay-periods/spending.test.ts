@@ -30,12 +30,19 @@ describe("disponible y topes", () => {
     expect([result.day, result.periodDays]).toEqual([1, 15]);
   });
 
-  it("lo que se aparta para la tarjeta y las deudas baja el disponible una sola vez", () => {
+  it("lo que se aparta para la tarjeta, las deudas y las metas baja el disponible una sola vez", () => {
     const input = summary();
-    const result = periodSpending(input, 100, 150);
-    expect(result.committed).toBe(240 + 100 + 150);
-    expect(result.available).toBe(660 - 250);
-    expect([result.card, result.debts]).toEqual([100, 150]);
+    const result = periodSpending(input, 100, 150, 50);
+    expect(result.committed).toBe(240 + 100 + 150 + 50);
+    expect(result.available).toBe(660 - 300);
+    expect([result.card, result.debts, result.goals]).toEqual([100, 150, 50]);
+  });
+
+  it("aportar a una meta no baja el disponible otra vez: sale de la cuenta y deja de apartarse", () => {
+    // Antes de aportar: 50 apartados para la meta. Después: 50 menos en la cuenta y nada apartado.
+    const before = periodSpending(summary(), 0, 0, 50);
+    const after = periodSpending(summary({ liquid: summary().liquid - 50 }), 0, 0, 0);
+    expect(after.available).toBe(before.available);
   });
 
   it("pagar desde una reserva ya cubierta conserva el disponible", () => {

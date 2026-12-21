@@ -36,15 +36,17 @@ async function Goals() {
       <StepHeader step={6} user={user} />
       <ScreenTitle
         title="¿Para qué quieres ahorrar?"
-        description="Cada meta lleva un valor y una fecha."
+        description="Cada meta lleva un valor y una fecha, un aporte fijo o las dos cosas."
       />
       <ItemList
         items={goals.map((goal) => {
-          const date = parseIsoDate(goal.target_date);
+          const date = goal.target_date ? parseIsoDate(goal.target_date) : null;
           return {
             href: `${stepPath(6)}/${goal.id}`,
             name: goal.name,
-            detail: date ? `Para el ${formatLongDate(date)}` : "",
+            detail: date
+              ? `Para el ${formatLongDate(date)}`
+              : `Aportas ${money(goal.contribution ?? 0)} cada vez`,
             amount: money(goal.target_amount),
           };
         })}

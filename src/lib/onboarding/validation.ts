@@ -92,13 +92,6 @@ export const incomeSchema = z
 
 export const balancesSchema = z.object({ account: moneyOrZero, cash: moneyOrZero });
 
-/** Fecha elegida en el selector, como «2027-12-15». */
-const isoDate = (message: string) =>
-  z
-    .string()
-    .transform((text) => parseIsoDate(text))
-    .pipe(z.object({ year: z.number(), month: z.number(), day: z.number() }, { error: message }));
-
 export const fixedExpenseSchema = z.object({
   amount: money("Escribe cuánto pagas."),
   name: name("Ponle un nombre al gasto."),
@@ -222,9 +215,35 @@ export const debtSchema = z
     };
   });
 
-export const goalSchema = z.object({
-  targetAmount: money("Escribe cuánto quieres juntar."),
-  name: name("Ponle un nombre a la meta."),
-  targetDate: isoDate("Elige para cuándo la quieres."),
-  split: z.enum(["first", "second", "half"], { error: "Elige de qué quincena sale." }),
-});
+/** Una meta lleva fecha, aporte fijo o las dos cosas: sin fecha, el aporte es obligatorio. */
+export const goalSchema = z
+  .object({
+    targetAmount: money("Escribe cuánto quieres juntar."),
+    name: name("Ponle un nombre a la meta."),
+    targetDate: z.string().default(""),
+    contribution: z.string().default(""),
+    split: z.enum(["first", "second", "half"], { error: "Elige de qué quincena sale." }),
+  })
+  .transform((data, context) => {
+    const fail = (path: string, message: string) => {
+      context.addIssue({ code: "custom", path: [path], message });
+      return z.NEVER;
+    };
+    const targetDate = data.targetDate ? parseIsoDate(data.targetDate) : null;
+    if (data.targetDate && !targetDate) return fail("targetDate", "Elige una fecha que exista.");
+    const contribution = data.contribution.trim()
+      ? money("Escribe cuánto aportas.").safeParse(data.contribution)
+      : null;
+    if (contribution && !contribution.success)
+      return fail("contribution", "Escribe cuánto aportas.");
+    if (!targetDate && !contribution) {
+      return fail("contribution", "Sin fecha, escribe cuánto aportas cada vez.");
+    }
+    return {
+      targetAmount: data.targetAmount,
+      name: data.name,
+      targetDate,
+      contribution: contribution?.data ?? null,
+      split: data.split,
+    };
+  });

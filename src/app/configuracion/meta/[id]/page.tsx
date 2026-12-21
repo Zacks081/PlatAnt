@@ -36,11 +36,11 @@ async function Goal({ params }: Props) {
       <ItemHeader
         backHref={stepPath(6)}
         title={goal ? "Meta" : "Nueva meta"}
-        action={goal && <DeleteButton action={deleteGoal.bind(null, goal.id)} />}
+        action={goal && <DeleteButton action={deleteGoal.bind(null, goal.id, stepPath(6))} />}
       />
       <GoalForm
         key={goal?.id ?? "nueva"}
-        action={saveGoal.bind(null, goal?.id ?? null)}
+        action={saveGoal.bind(null, goal?.id ?? null, stepPath(6))}
         today={todayInTimeZone(user.timeZone)}
         payFrequency={user.payFrequency}
         initial={
@@ -48,6 +48,7 @@ async function Goal({ params }: Props) {
             targetAmount: goal.target_amount,
             name: goal.name,
             targetDate: goal.target_date,
+            contribution: goal.contribution,
             split: goal.split,
           }
         }

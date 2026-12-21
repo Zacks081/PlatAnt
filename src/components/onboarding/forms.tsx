@@ -615,20 +615,31 @@ type GoalFormProps = {
   action: Action;
   today: CalendarDate;
   payFrequency: PayFrequency;
-  initial?: { targetAmount: number; name: string; targetDate: string; split: string };
+  initial?: {
+    targetAmount: number;
+    name: string;
+    targetDate: string | null;
+    contribution: number | null;
+    split: string;
+  };
 };
 
+/** Una meta lleva fecha, aporte fijo o las dos cosas. */
 export function GoalForm({ action, today, payFrequency, initial }: GoalFormProps) {
   const form = useForm(action);
   const [amount, setAmount] = useState<number | null>(initial?.targetAmount ?? null);
   const [date, setDate] = useState<string>(form.value("targetDate", initial?.targetDate));
+  const [contribution, setContribution] = useState<number | null>(initial?.contribution ?? null);
   const [split, setSplit] = useState<string>(form.value("split", initial?.split ?? "half"));
+  // Cambiar la llave vuelve a montar el selector de fecha, ya vacío.
+  const [dateKey, setDateKey] = useState(0);
 
   const target = parseIsoDate(date);
+  const askSplit = payFrequency === "biweekly";
   // Con el valor y la fecha ya se sabe cuánto apartar al mes.
   const monthly =
     amount && target ? goalMonthlyContribution({ targetAmount: amount, target, today }) : null;
-  const askSplit = payFrequency === "biweekly";
+  const unit = askSplit && split === "half" ? "por quincena" : "al mes";
 
   return (
     <FormShell form={form} submitLabel="Guardar">
@@ -650,6 +661,7 @@ export function GoalForm({ action, today, payFrequency, initial }: GoalFormProps
           error={form.errors.name}
         />
         <DateRow
+          key={dateKey}
           name="targetDate"
           label="Para cuándo"
           min={today}
@@ -658,15 +670,41 @@ export function GoalForm({ action, today, payFrequency, initial }: GoalFormProps
           onValueChange={setDate}
           error={form.errors.targetDate}
         />
+        <MoneyRow
+          name="contribution"
+          label="Aporte fijo"
+          defaultValue={form.value("contribution", initial?.contribution)}
+          onValueChange={setContribution}
+          error={form.errors.contribution}
+        />
       </FieldCard>
+      <div className="-mt-1 flex items-start justify-between gap-3">
+        <Note>
+          Ponle fecha, un aporte fijo o las dos cosas. Sin aporte fijo, la app te lo sugiere.
+        </Note>
+        {target && (
+          <button
+            type="button"
+            onClick={() => {
+              setDate("");
+              setDateKey((key) => key + 1);
+            }}
+            className="h-11 shrink-0 rounded-full px-2 text-sm font-semibold text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            Quitar la fecha
+          </button>
+        )}
+      </div>
 
       <input type="hidden" name="split" value={askSplit ? split : "half"} />
-      {monthly !== null && (
+      {(contribution !== null || monthly !== null) && (
         <section className="flex flex-col gap-3.5 rounded-[24px] bg-card p-5">
           <p className="flex items-baseline justify-between gap-3">
-            <span className="text-muted-foreground">Al mes serían</span>
+            <span className="text-muted-foreground">
+              {contribution !== null ? `Aportas ${unit}` : "Al mes serían"}
+            </span>
             <span className="font-display text-[22px] font-bold tracking-[-0.02em] tabular-nums">
-              {formatMoney(monthly)}
+              {formatMoney(contribution ?? monthly!)}
             </span>
           </p>
           {askSplit && (

@@ -12,6 +12,7 @@ import { ItemHeader, Screen, ScreenFallback } from "@/components/onboarding/scre
 import { PaydayForm } from "@/components/pay-periods/payday-form";
 import { buttonVariants } from "@/components/ui/button";
 import { ADVANCE_POCKETS, DEBTS_PATH } from "@/lib/credit-card/paths";
+import { GOALS_PATH } from "@/lib/goals/paths";
 import { debtPath } from "@/lib/debts/paths";
 import { formatMoney } from "@/lib/money";
 import { getMovement, getTransferFee, openApp, type MovementRow } from "@/lib/movements/data";
@@ -57,9 +58,10 @@ async function Movement({ params, searchParams }: Props) {
   const movement = await getMovement(db, id);
   if (!movement) notFound();
 
-  // Lo que entra, sale o se paga desde el bolsillo de un gasto fijo se maneja desde el bolsillo.
+  // Lo que entra, sale o se paga desde el bolsillo de un gasto fijo (o de una meta) se maneja
+  // desde el bolsillo.
   const fixedPocket = [movement.pockets, movement.to_pocket].find(
-    (pocket) => pocket?.kind === "fixed_expense",
+    (pocket) => pocket?.kind === "fixed_expense" || pocket?.kind === "goal",
   );
   if (fixedPocket) {
     return (
@@ -421,7 +423,7 @@ function PocketMovementDetail({
   currency,
 }: {
   movement: MovementRow;
-  pocket: { name: string; fixed_expense_id: string | null };
+  pocket: { kind: string; name: string; fixed_expense_id: string | null };
   back: string;
   today: CalendarDate;
   currency: string;
@@ -430,13 +432,23 @@ function PocketMovementDetail({
   // El pago que anotó la tarjeta cuelga de su cobro: se maneja desde la tarjeta.
   const byCard = isPayment && movement.parent_id !== null;
   const isAutomatic = movement.origin === "set_aside" || byCard;
+  const goal = pocket.kind === "goal";
   const label = (kind: string | undefined, name: string | undefined) =>
-    kind === "fixed_expense" ? `Bolsillo ${name ?? ""}` : (POCKET_LABELS[kind ?? ""] ?? "");
+    kind === "fixed_expense"
+      ? `Bolsillo ${name ?? ""}`
+      : kind === "goal"
+        ? `Meta ${name ?? ""}`
+        : (POCKET_LABELS[kind ?? ""] ?? "");
+  const into = movement.to_pocket?.kind === pocket.kind;
   const title = isPayment
     ? (movement.description ?? `Pago ${pocket.name}`)
-    : movement.to_pocket?.kind === "fixed_expense"
-      ? `Apartado ${pocket.name}`
-      : `Sacado de ${pocket.name}`;
+    : goal
+      ? into
+        ? `Aporte a ${pocket.name}`
+        : `Retiro de ${pocket.name}`
+      : into
+        ? `Apartado ${pocket.name}`
+        : `Sacado de ${pocket.name}`;
   const rows = [
     ["Valor", formatMoney(movement.amount, { currency })],
     ...(isPayment
@@ -485,12 +497,12 @@ function PocketMovementDetail({
             : "Lo apartó la quincena al registrar el pago. Para devolverlo a la cuenta, usa «Sacar» en el bolsillo."}
         </p>
       )}
-      {pocket.fixed_expense_id && (
+      {(pocket.fixed_expense_id || goal) && (
         <Link
-          href={fixedPocketPath(pocket.fixed_expense_id)}
+          href={goal ? GOALS_PATH : fixedPocketPath(pocket.fixed_expense_id!)}
           className={cn(buttonVariants({ variant: "outline", size: "lg" }), "w-full")}
         >
-          Ver bolsillo
+          {goal ? "Ver metas" : "Ver bolsillo"}
         </Link>
       )}
     </Screen>

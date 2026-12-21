@@ -37,9 +37,9 @@ export async function getBalances(db: Db) {
   const account = Number(find("account")?.balance ?? 0);
   const cash = Number(find("cash")?.balance ?? 0);
   const card = find("credit_card");
-  // La plata de los bolsillos de los gastos fijos también es tuya: suma en el balance.
+  // La plata de los bolsillos de los gastos fijos y de las metas también es tuya: suma en el balance.
   const pockets = rows
-    .filter((row) => row.kind === "fixed_expense")
+    .filter((row) => row.kind === "fixed_expense" || row.kind === "goal")
     .reduce((total, row) => total + Number(row.balance), 0);
   return {
     account,
