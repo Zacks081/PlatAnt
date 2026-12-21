@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { AppHeader } from "@/components/app/app-header";
+import { InsightCard, InsightCardFallback } from "@/components/assistant/insight-card";
 import { MovementList } from "@/components/movements/movement-list";
 import { AvailableToday, SPENDING_STATE } from "@/components/pay-periods/spending-cards";
 import { Screen, ScreenFallback } from "@/components/onboarding/screen";
@@ -144,6 +145,10 @@ async function Home() {
             money={money}
           />
         )}
+
+        <Suspense fallback={<InsightCardFallback />}>
+          <InsightCard />
+        </Suspense>
 
         {/* Antes del primer pago, o desde PAY_WINDOW_DAYS antes del siguiente. */}
         {(!pay.period || pay.next.open) && (

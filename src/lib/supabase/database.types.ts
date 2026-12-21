@@ -23,7 +23,27 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "alert_settings": {
+            "ai_insights": {
+                  Row: {
+                    "body": string | null,"created_at": string,"id": string,"kind": string,"model": string | null,"on_date": string,"status": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body"?: string | null,"created_at"?: string,"id"?: string,"kind": string,"model"?: string | null,"on_date": string,"status"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "body"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"model"?: string | null,"on_date"?: string,"status"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ai_insights_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"alert_settings": {
                   Row: {
                     "budgets": boolean,"cash_reminder": boolean,"days_before": number,"payday": boolean,"same_day": boolean,"updated_at": string,"user_id": string
                   }
