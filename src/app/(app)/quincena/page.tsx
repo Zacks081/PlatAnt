@@ -3,13 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { AppHeader } from "@/components/app/app-header";
 import { CategoryIcon } from "@/components/movements/category-icon";
 import { BudgetForm } from "@/components/pay-periods/budget-form";
 import { BudgetLines } from "@/components/pay-periods/spending-cards";
 import { Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { compareDates, formatIsoDate, parseIsoDate, type CalendarDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { chargeCardFixedExpenses } from "@/lib/credit-card/data";
+import { settleCard } from "@/lib/credit-card/data";
 import { getCategories, openApp } from "@/lib/movements/data";
 import { dayLabel, onDayLabel } from "@/lib/movements/format";
 import { stepPath } from "@/lib/onboarding/steps";
@@ -40,7 +41,7 @@ export default function PayPeriodPage() {
 
 async function PayPeriod() {
   const { user, db } = await openApp();
-  await chargeCardFixedExpenses(db);
+  await settleCard(db, user.timeZone);
   const { today, period, previousPeriod, items, pocketTotals, next } = await getPayOverview(
     db,
     user,
@@ -66,9 +67,7 @@ async function PayPeriod() {
 
   return (
     <Screen>
-      <header className="flex min-h-11 items-center pl-2">
-        <h1 className="font-display text-[28px] font-bold tracking-[-0.02em]">Bolsillos</h1>
-      </header>
+      <AppHeader name={user.name} title="Bolsillos" />
 
       {period ? (
         <section className="flex flex-col gap-1 rounded-[28px] bg-card p-5">

@@ -17,6 +17,7 @@ import {
 import { ItemList, Note, TotalLine } from "@/components/onboarding/screen";
 import { Button } from "@/components/ui/button";
 import { parseIsoDate, type CalendarDate } from "@/lib/dates";
+import { installment } from "@/lib/credit-card/schedule";
 import { emptyFormState, type FormState } from "@/lib/forms";
 import { formatMoney } from "@/lib/money";
 import { goalMonthlyContribution, type PayFrequency } from "@/lib/onboarding/estimate";
@@ -398,10 +399,27 @@ export function CardForm({
 type PlanFormProps = {
   action: Action;
   initial?: { principal: number; name: string; kind: string; installmentsCount: number };
+  /** La tasa mensual de la tarjeta, para estimar las cuotas con su interés. */
+  rate: { monthly: number; estimated: boolean };
 };
 
-export function PlanForm({ action, initial }: PlanFormProps) {
+export function PlanForm({ action, initial, rate }: PlanFormProps) {
   const form = useForm(action);
+  const [principal, setPrincipal] = useState<number | null>(initial?.principal ?? null);
+  const [kind, setKind] = useState<string>(form.value("kind", initial?.kind ?? "purchase"));
+  const [count, setCount] = useState<string>(
+    form.value("installmentsCount", initial?.installmentsCount),
+  );
+  const plan = {
+    kind: kind === "advance" ? ("advance" as const) : ("purchase" as const),
+    principal: principal ?? 0,
+    installmentsCount: Number(count),
+  };
+  const valid =
+    plan.principal > 0 && Number.isInteger(plan.installmentsCount) && plan.installmentsCount > 0;
+  const first = valid ? installment(plan, 1, rate.monthly) : 0;
+  const last = valid ? installment(plan, plan.installmentsCount, rate.monthly) : 0;
+  const rateLabel = `${rate.monthly.toLocaleString("es-CO")} % mensual${rate.estimated ? " (estimado)" : ""}`;
 
   return (
     <FormShell form={form} submitLabel="Guardar">
@@ -411,6 +429,7 @@ export function PlanForm({ action, initial }: PlanFormProps) {
         tone="gasto"
         defaultValue={form.value("principal", initial?.principal)}
         error={form.errors.principal}
+        onValueChange={setPrincipal}
       />
       <FieldCard>
         <TextRow
@@ -430,6 +449,7 @@ export function PlanForm({ action, initial }: PlanFormProps) {
           ]}
           defaultValue={form.value("kind", initial?.kind ?? "purchase")}
           error={form.errors.kind}
+          onValueChange={setKind}
         />
         <TextRow
           name="installmentsCount"
@@ -439,8 +459,28 @@ export function PlanForm({ action, initial }: PlanFormProps) {
           maxLength={3}
           defaultValue={form.value("installmentsCount", initial?.installmentsCount)}
           error={form.errors.installmentsCount}
+          onValueChange={setCount}
         />
       </FieldCard>
+      {valid && (
+        <p aria-live="polite" className="px-1 text-[13px] text-muted-foreground">
+          {first === last ? (
+            <>
+              Cuota de unos{" "}
+              <span className="font-semibold text-foreground">{formatMoney(first)}</span>
+            </>
+          ) : (
+            <>
+              Primera cuota de unos{" "}
+              <span className="font-semibold text-foreground">{formatMoney(first)}</span> y la
+              última de unos {formatMoney(last)}
+            </>
+          )}
+          {plan.kind === "advance" || plan.installmentsCount > 1
+            ? `, con el interés de ${rateLabel}.${first === last ? "" : " Bajan porque el interés se cobra sobre lo que falta."}`
+            : ", sin intereses."}
+        </p>
+      )}
       <Note>
         Arriba va lo que todavía debes, no lo que costó. Si lo pagas de una sola vez, pon 1 cuota.
         Lo que la tarjeta te cobra cada mes, como una aplicación, va en tus gastos fijos con «Se

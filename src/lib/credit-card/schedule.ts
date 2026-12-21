@@ -39,7 +39,7 @@ export type CardItem = {
 };
 
 /** Un pago a la tarjeta: un traslado de la cuenta o el efectivo a la tarjeta. */
-export type CardPayment = { amount: number; paidOn: CalendarDate };
+export type CardPayment = { id: string; amount: number; paidOn: CalendarDate };
 
 export type Card = {
   terms: CardTerms;
@@ -110,32 +110,49 @@ export type Due = {
   dueOn: CalendarDate;
   amount: number;
   capital: number;
+  /** Lo que falta de la cuota, intereses incluidos. */
   left: number;
+  /** De lo que falta, cuánto son intereses. */
+  interestLeft: number;
 };
 
 /**
- * Todas las cuotas de la tarjeta, con los pagos aplicados. Cada pago cubre primero lo que ya
- * venció y lo del día de pago que viene, de lo más viejo a lo más nuevo. Lo que sobra es abono:
- * cubre las últimas cuotas, así que las compras terminan antes y la cuota del mes sigue igual.
- * Un pago solo cubre lo que ya se había comprado cuando se hizo.
+ * El día de pago de la cuota que ya facturó el banco en una fecha: la del último corte antes de
+ * ese día. Lo comprado hasta el corte (por la fecha de la compra) va en esa cuota.
+ */
+export function billDueOn(date: CalendarDate, terms: CardTerms): CalendarDate {
+  const thisMonth = onDay(date, terms.statementDay);
+  const statement =
+    compareDates(thisMonth, date) < 0 ? thisMonth : onDay(addMonths(date, -1), terms.statementDay);
+  return nextOnDay(statement, terms.paymentDay, false);
+}
+
+/**
+ * Todas las cuotas de la tarjeta, con los pagos aplicados, y cuánto de cada pago fue interés.
+ * Cada pago cubre primero la cuota facturada y lo atrasado, de lo más viejo a lo más nuevo, y en
+ * cada cuota paga primero los intereses y luego el capital, como los bancos. Lo que sobra es
+ * abono a capital: termina las últimas cuotas sin sus intereses, así que las compras terminan
+ * antes y la cuota del mes siguiente sigue igual. Un pago solo cubre lo que ya se había comprado.
  */
 export function cardDues(
   items: readonly CardItem[],
   terms: CardTerms,
   payments: readonly CardPayment[],
-): Due[] {
+) {
   const dues = items
     .flatMap((item, order) => {
       const first = firstDueDate(item, terms);
       return Array.from({ length: Math.max(1, item.installmentsCount) }, (_, index) => {
         const amount = installment(item, index + 1, terms.monthlyRate);
+        const principal = capital(item, index + 1);
         const due: Due = {
           item,
           number: index + 1,
           dueOn: dueDate(first, index + 1, terms),
           amount,
-          capital: capital(item, index + 1),
+          capital: principal,
           left: amount,
+          interestLeft: amount - principal,
         };
         return { order, due };
       });
@@ -146,39 +163,79 @@ export function cardDues(
     )
     .map(({ due }) => due);
 
+  const interest = new Map<string, number>();
   for (const payment of payments.toSorted((a, b) => compareDates(a.paidOn, b.paidOn))) {
     let money = payment.amount;
-    const take = (due: Due) => {
-      const amount = Math.min(money, due.left);
-      due.left -= amount;
-      money -= amount;
-    };
-    const bill = nextOnDay(payment.paidOn, terms.paymentDay, true);
+    let paidInterest = 0;
+    const bill = billDueOn(payment.paidOn, terms);
     const existing = dues.filter((due) => compareDates(due.item.startsOn, payment.paidOn) <= 0);
     for (const due of existing) {
       if (money === 0 || compareDates(due.dueOn, bill) > 0) break;
-      take(due);
+      const take = Math.min(money, due.left);
+      const toInterest = Math.min(take, due.interestLeft);
+      due.interestLeft -= toInterest;
+      due.left -= take;
+      money -= take;
+      paidInterest += toInterest;
     }
     for (const due of existing.toReversed()) {
       if (money === 0) break;
-      take(due);
+      const take = Math.min(money, due.left - due.interestLeft);
+      due.left -= take;
+      money -= take;
+      // Con el capital pagado por adelantado, esa cuota ya no cobra intereses.
+      if (due.left === due.interestLeft) {
+        due.left = 0;
+        due.interestLeft = 0;
+      }
     }
+    interest.set(payment.id, paidInterest);
   }
-  return dues;
+  return { dues, interest };
+}
+
+/**
+ * Si una compra nueva entra en una cuota que ya se pagó (se anota tarde) y ese pago ya no
+ * alcanza: cuándo fue el pago y cuánto faltaría. Si no, null.
+ */
+export function paidBillShortfall(
+  card: Pick<Card, "terms" | "items" | "payments">,
+  purchase: Pick<CardItem, "principal" | "installmentsCount" | "startsOn">,
+): { paidOn: CalendarDate; short: number } | null {
+  const item: CardItem = {
+    ...purchase,
+    id: "nueva",
+    name: "",
+    kind: "purchase",
+    isInitial: false,
+    heldInFull: false,
+  };
+  const dueOn = firstDueDate(item, card.terms);
+  const payment = card.payments.find(
+    (candidate) =>
+      compareDates(candidate.paidOn, item.startsOn) >= 0 &&
+      compareDates(billDueOn(candidate.paidOn, card.terms), dueOn) === 0,
+  );
+  if (!payment) return null;
+  const short = cardDues([...card.items, item], card.terms, card.payments)
+    .dues.filter((due) => compareDates(due.dueOn, dueOn) === 0)
+    .reduce((total, due) => total + due.left, 0);
+  return short > 0 ? { paidOn: payment.paidOn, short } : null;
 }
 
 /** Cómo va una compra o un avance: cuotas cubiertas, capital que falta y su próxima cuota. */
 export function itemStatus(item: CardItem, dues: readonly Due[], today: CalendarDate) {
   const own = dues.filter((due) => due.item === item);
   const open = own.filter((due) => due.left > 0);
-  const covered = own.filter((due) => due.left === 0);
   const next = open[0];
   return {
     ...item,
-    paid: covered.length,
+    paid: own.length - open.length,
     finished: open.length === 0,
     /** Lo que falta de capital. */
-    remaining: item.principal - covered.reduce((total, due) => total + due.capital, 0),
+    remaining:
+      item.principal -
+      own.reduce((total, due) => total + due.capital - (due.left - due.interestLeft), 0),
     /** Lo que se dejó de pagar en cuotas que ya vencieron. */
     late: open
       .filter((due) => compareDates(due.dueOn, today) < 0)
@@ -189,34 +246,57 @@ export function itemStatus(item: CardItem, dues: readonly Due[], today: Calendar
 
 export type CardItemStatus = ReturnType<typeof itemStatus>;
 
-/**
- * El próximo pago de la tarjeta: el día de pago más cercano y lo que hay que pagar ese día,
- * con lo atrasado. Nunca más de lo que se debe.
- */
-export function nextCardPayment(pending: readonly Due[], today: CalendarDate, debt: number) {
-  if (pending.length === 0 || debt <= 0) return null;
-  const upcoming = pending.filter((due) => compareDates(due.dueOn, today) >= 0);
-  const dueOn = (upcoming.length > 0 ? upcoming : pending).reduce((soonest, due) =>
-    compareDates(due.dueOn, soonest.dueOn) < 0 ? due : soonest,
-  ).dueOn;
-  const sum = (dues: readonly Due[]) => dues.reduce((total, due) => total + due.left, 0);
-  const late = sum(pending.filter((due) => compareDates(due.dueOn, today) < 0));
-  const amount = sum(pending.filter((due) => compareDates(due.dueOn, dueOn) <= 0));
-  return { dueOn, amount: Math.min(amount, debt), late: Math.min(late, debt) };
-}
+const sumLeft = (dues: readonly Due[]) => dues.reduce((total, due) => total + due.left, 0);
 
 /**
- * La tarjeta en una fecha: cómo va cada cosa que se está pagando, las cuotas pendientes y el
- * próximo pago. Si ya no se debe nada, no queda nada pendiente.
+ * La tarjeta en una fecha:
+ * - cómo va cada cosa que se está pagando y las cuotas pendientes;
+ * - la cuota del mes (la que ya facturó el banco, con lo atrasado) y si ya se pagó;
+ * - el próximo pago: la cuota del mes si falta, o si no, la siguiente;
+ * - cuánto hay que pagar para quedar en cero: la deuda más los intereses de la cuota del mes.
+ * Si ya no se debe nada, no queda nada pendiente.
  */
 export function cardStatus(card: Card, today: CalendarDate) {
-  if (card.debt <= 0) return { items: [], pending: [], next: null };
-  const dues = cardDues(card.items, card.terms, card.payments);
+  if (card.debt <= 0) {
+    return { items: [], pending: [], bill: null, next: null, payoff: 0 };
+  }
+  const { dues } = cardDues(card.items, card.terms, card.payments);
   const pending = dues.filter((due) => due.left > 0);
   const items = card.items
     .map((item) => itemStatus(item, dues, today))
     .filter((item) => !item.finished);
-  return { items, pending, next: nextCardPayment(pending, today, card.debt) };
+
+  const billOn = billDueOn(today, card.terms);
+  const billed = dues.filter((due) => compareDates(due.dueOn, billOn) === 0);
+  const owed = pending.filter((due) => compareDates(due.dueOn, billOn) <= 0);
+  const payoff = card.debt + owed.reduce((total, due) => total + due.interestLeft, 0);
+  const amount = Math.min(sumLeft(owed), payoff);
+  const bill = {
+    dueOn: billOn,
+    amount,
+    /** Lo que vale la cuota de este mes, se haya pagado o no. */
+    total: billed.reduce((sum, due) => sum + due.amount, 0),
+    late: Math.min(sumLeft(owed.filter((due) => compareDates(due.dueOn, today) < 0)), payoff),
+    /** La cuota de este mes ya está pagada (y había cuota). */
+    paid: billed.length > 0 && amount === 0,
+  };
+
+  const after = pending.filter((due) => compareDates(due.dueOn, billOn) > 0);
+  const upcoming = after.length > 0 ? after[0].dueOn : null;
+  const next =
+    amount > 0
+      ? { dueOn: billOn, amount, late: bill.late }
+      : upcoming
+        ? {
+            dueOn: upcoming,
+            amount: Math.min(
+              sumLeft(after.filter((due) => compareDates(due.dueOn, upcoming) <= 0)),
+              card.debt,
+            ),
+            late: 0,
+          }
+        : null;
+  return { items, pending, bill, next, payoff };
 }
 
 /** Qué parte de un pago de la tarjeta sale de cada pago del mes (primero o segundo). */

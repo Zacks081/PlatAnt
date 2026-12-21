@@ -32,12 +32,12 @@ async function CardPayment() {
   const [card, period] = await Promise.all([getCardData(db, user.timeZone), getCurrentPeriod(db)]);
   if (!card) redirect(stepPath(4));
 
-  const { next } = cardStatus(card, today);
+  const { bill, payoff } = cardStatus(card, today);
+  const month = bill?.amount ?? 0;
   const spending =
-    next && period
+    month > 0 && period
       ? await getPeriodSpending(db, user, period.id, formatIsoDate(today), card)
       : null;
-  const month = next?.amount ?? 0;
 
   return (
     <Screen>
@@ -45,7 +45,7 @@ async function CardPayment() {
       <CardPaymentForm
         action={saveCardPayment.bind(null, null, DEBTS_PATH)}
         pockets={ADVANCE_POCKETS}
-        shortcuts={{ month, all: Math.max(0, card.debt) }}
+        shortcuts={{ month, all: payoff, billPaid: bill?.paid ?? false }}
         setAside={spending ? cardSetAside(spending, month).ready : false}
         currency={user.currency}
         today={today}

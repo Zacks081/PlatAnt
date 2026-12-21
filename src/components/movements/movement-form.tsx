@@ -13,8 +13,9 @@ import {
   type Option,
 } from "@/components/forms/fields";
 import { Button } from "@/components/ui/button";
-import { installment } from "@/lib/credit-card/schedule";
-import type { CalendarDate } from "@/lib/dates";
+import { appConfig } from "@/config/app";
+import { installment, paidBillShortfall, type Card } from "@/lib/credit-card/schedule";
+import { formatIsoDate, parseIsoDate, type CalendarDate } from "@/lib/dates";
 import { emptyFormState, type FormState } from "@/lib/forms";
 import { formatMoney } from "@/lib/money";
 
@@ -29,6 +30,8 @@ type MovementFormProps = {
   cardPocketId: string | null;
   /** El interés mensual de la tarjeta, en porcentaje, y si es el estimado. */
   cardRate: { monthly: number; estimated: boolean } | null;
+  /** La tarjeta con sus pagos: avisa si una compra entra en una cuota que ya se pagó. */
+  card?: Pick<Card, "terms" | "items" | "payments"> | null;
   today: CalendarDate;
   /** Primera fecha que se puede elegir. */
   minDate: CalendarDate;
@@ -53,6 +56,7 @@ export function MovementForm({
   pockets,
   cardPocketId,
   cardRate,
+  card = null,
   today,
   minDate,
   initial,
@@ -70,6 +74,16 @@ export function MovementForm({
   const [installments, setInstallments] = useState(
     value("installments", initial.installments ?? 1),
   );
+  const [date, setDate] = useState(value("date", initial.date));
+  const purchaseOn = parseIsoDate(date);
+  const late =
+    isCard && card && amount && purchaseOn
+      ? paidBillShortfall(card, {
+          principal: amount,
+          installmentsCount: Number(installments) || 1,
+          startsOn: purchaseOn,
+        })
+      : null;
 
   return (
     <form action={formAction} noValidate className="flex flex-1 flex-col gap-5">
@@ -131,6 +145,7 @@ export function MovementForm({
           max={today}
           defaultValue={value("date", initial.date)}
           error={errors.date}
+          onValueChange={setDate}
         />
         <TextRow
           name="description"
@@ -146,6 +161,13 @@ export function MovementForm({
           {installmentsHint(amount, Number(installments) || 1, cardRate)}
         </p>
       )}
+      {late && (
+        <p role="status" className="-mt-2 px-1 text-[13px] text-apartado">
+          Ojo: por su fecha, esta compra entra en la cuota que ya pagaste el {dayMonth(late.paidOn)}{" "}
+          y con ella faltarían {formatMoney(late.short)}. Si le pagaste eso al banco, corrige el
+          valor de ese pago.
+        </p>
+      )}
 
       <div className="mt-auto flex flex-col gap-3 pt-4">
         <p role="alert" className="px-1 text-sm text-gasto empty:hidden">
@@ -158,6 +180,14 @@ export function MovementForm({
     </form>
   );
 }
+
+/** «14 de diciembre». */
+const dayMonth = (date: CalendarDate) =>
+  new Date(`${formatIsoDate(date)}T12:00:00Z`).toLocaleDateString(appConfig.defaults.locale, {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  });
 
 /** Cuánto queda cada cuota de una compra con tarjeta, en palabras. */
 function installmentsHint(

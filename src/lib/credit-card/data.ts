@@ -1,10 +1,11 @@
 import "server-only";
 
-import { parseIsoDate, todayInTimeZone, type CalendarDate } from "@/lib/dates";
+import { formatIsoDate, parseIsoDate, todayInTimeZone, type CalendarDate } from "@/lib/dates";
 import type { Db } from "@/lib/movements/data";
+import { FEES_CATEGORY } from "@/lib/movements/validation";
 import type { ExpenseSplit } from "@/lib/onboarding/estimate";
 
-import type { Card, CardItem, CardPayment } from "./schedule";
+import { cardDues, type Card, type CardItem, type CardPayment } from "./schedule";
 
 export type CardData = Card & {
   id: string;
@@ -13,13 +14,64 @@ export type CardData = Card & {
   split: ExpenseSplit;
 };
 
+const INTEREST_NAME = "Intereses de la tarjeta";
+
 /**
- * Anota en la tarjeta los cobros de los gastos fijos que se pagan con ella y que ya llegaron.
- * Va antes de leer saldos, para que lo que se muestra ya los incluya.
+ * Pone al día la tarjeta antes de leer saldos, para que lo que se muestra ya lo incluya:
+ * - anota los cobros de los gastos fijos que se pagan con ella y que ya llegaron;
+ * - anota en la tarjeta los intereses que cubrió cada pago. Así un pago baja la deuda solo por
+ *   el capital, como en el banco, sin tener que cuadrar cada mes. Los intereses de cada pago
+ *   cuelgan de él: si el pago se borra, se borran con él; si cambia algo, se recalculan.
  */
-export async function chargeCardFixedExpenses(db: Db) {
+export async function settleCard(db: Db, timeZone: string) {
   const { error } = await db.rpc("charge_card_fixed_expenses");
   if (error) throw new Error("No se pudieron anotar los cobros de la tarjeta.");
+
+  const card = await getCardData(db, timeZone);
+  if (!card || card.payments.length === 0) return;
+  const { interest } = cardDues(card.items, card.terms, card.payments);
+  const [existing, fees] = await Promise.all([
+    db
+      .from("movements")
+      .select("id, amount, occurred_on, parent_id")
+      .eq("origin", "statement")
+      .in(
+        "parent_id",
+        card.payments.map((payment) => payment.id),
+      ),
+    db
+      .from("categories")
+      .select("id")
+      .eq("kind", "expense")
+      .eq("name", FEES_CATEGORY)
+      .maybeSingle(),
+  ]);
+  if (existing.error) throw new Error("No se pudieron cargar los intereses de la tarjeta.");
+
+  for (const payment of card.payments) {
+    const amount = interest.get(payment.id) ?? 0;
+    const date = formatIsoDate(payment.paidOn);
+    const row = existing.data.find((movement) => movement.parent_id === payment.id);
+    const result = !row
+      ? amount > 0
+        ? await db.from("movements").insert({
+            kind: "expense",
+            origin: "statement",
+            amount,
+            occurred_on: date,
+            pocket_id: card.pocketId,
+            category_id: fees.data?.id ?? null,
+            description: INTEREST_NAME,
+            parent_id: payment.id,
+          })
+        : null
+      : amount === 0
+        ? await db.from("movements").delete().eq("id", row.id)
+        : row.amount !== amount || row.occurred_on !== date
+          ? await db.from("movements").update({ amount, occurred_on: date }).eq("id", row.id)
+          : null;
+    if (result?.error) throw new Error("No se pudieron anotar los intereses de la tarjeta.");
+  }
 }
 
 /**
@@ -82,7 +134,11 @@ export async function getCardData(db: Db, timeZone: string): Promise<CardData | 
   const payments: CardPayment[] = [];
   for (const movement of movements.data) {
     if (movement.kind === "transfer" && movement.pocket_id !== card.pocket_id) {
-      payments.push({ amount: movement.amount, paidOn: dateOf(movement.occurred_on) });
+      payments.push({
+        id: movement.id,
+        amount: movement.amount,
+        paidOn: dateOf(movement.occurred_on),
+      });
       continue;
     }
     // Lo que tiene plan ya está arriba; un ingreso en la tarjeta (un reembolso) solo baja la deuda.

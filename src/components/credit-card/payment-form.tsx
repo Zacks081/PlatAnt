@@ -12,8 +12,11 @@ import { cn } from "@/lib/utils";
 type PaymentFormProps = {
   action: (previous: FormState, formData: FormData) => Promise<FormState>;
   pockets: Option[];
-  /** Atajos del valor: la cuota del mes y toda la deuda. Al editar no hay. */
-  shortcuts: { month: number; all: number } | null;
+  /**
+   * Atajos del valor: la cuota del mes (0 si ya se pagó o no hay) y toda la deuda con los
+   * intereses del mes. Al editar no hay.
+   */
+  shortcuts: { month: number; all: number; billPaid: boolean } | null;
   /** Si la cuota del mes ya está apartada: pagarla no cambia el libre para gastar. */
   setAside: boolean;
   currency: string;
@@ -52,14 +55,16 @@ export function CardPaymentForm({
 
   const month = shortcuts?.month ?? 0;
   const note = !shortcuts
-    ? "Pagar la tarjeta no es un gasto nuevo: baja la plata y la deuda por lo mismo."
-    : amount !== null && amount > month
-      ? `Lo que pasa de la cuota del mes (${money(amount - month)}) es abono: baja la deuda y tus compras terminan antes.`
-      : amount !== null && amount < month
-        ? `Pagas menos de la cuota del mes: los ${money(month - amount)} que faltan siguen pendientes.`
-        : setAside
-          ? "La cuota de este mes ya estaba apartada, así que tu libre para gastar no cambia. Si pagas más, lo que sobra es abono y baja la deuda."
-          : "No es un gasto nuevo: baja la plata y la deuda por lo mismo. Si pagas más, lo que sobra es abono y baja la deuda.";
+    ? "Pagar la tarjeta no es un gasto nuevo. De la deuda solo baja el capital: los intereses los anota la app."
+    : month === 0
+      ? `${shortcuts.billPaid ? "Ya pagaste la cuota de este mes." : "Este mes no tienes cuota por pagar."} Lo que pagues ahora es abono a capital: baja la deuda y tus compras terminan antes.`
+      : amount !== null && amount > month
+        ? `Lo que pasa de la cuota del mes (${money(amount - month)}) es abono: baja la deuda y tus compras terminan antes.`
+        : amount !== null && amount < month
+          ? `Pagas menos de la cuota del mes: los ${money(month - amount)} que faltan siguen pendientes.`
+          : setAside
+            ? "La cuota de este mes ya estaba apartada, así que tu libre para gastar no cambia. Si pagas más, lo que sobra es abono y baja la deuda."
+            : "No es un gasto nuevo. De la deuda baja el capital; los intereses de la cuota los anota la app. Si pagas más, lo que sobra es abono.";
 
   return (
     <form action={formAction} noValidate className="flex flex-1 flex-col gap-5">

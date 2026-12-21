@@ -25,7 +25,12 @@ const item = (overrides: Partial<CardItem>): CardItem => ({
   heldInFull: false,
   ...overrides,
 });
-const pay = (amount: number, paidOn: string): CardPayment => ({ amount, paidOn: d(paidOn) });
+let paymentId = 0;
+const pay = (amount: number, paidOn: string): CardPayment => ({
+  id: `pago-${++paymentId}`,
+  amount,
+  paidOn: d(paidOn),
+});
 const status = (
   items: CardItem[],
   today: string,
@@ -85,7 +90,8 @@ describe("pagos de la tarjeta", () => {
     const { items, next } = status([plan], "2026-12-20");
     expect(items[0].paid).toBe(0);
     expect(items[0].late).toBe(130_800);
-    expect(next).toEqual({ dueOn: d("2027-01-11"), amount: 258_000, late: 130_800 });
+    // La cuota de enero aún no se factura: lo que toca pagar es la de diciembre, ya atrasada.
+    expect(next).toEqual({ dueOn: d("2026-12-11"), amount: 130_800, late: 130_800 });
   });
 
   it("el pago exacto cubre la cuota del mes y sigue la siguiente", () => {
@@ -145,8 +151,8 @@ describe("pagos de la tarjeta", () => {
     expect([items, pending, next]).toEqual([[], [], null]);
   });
 
-  it("el próximo pago nunca es más de lo que se debe", () => {
-    expect(status([plan], "2026-12-01", [], 100_000).next?.amount).toBe(100_000);
+  it("el próximo pago nunca es más que la deuda con los intereses del mes", () => {
+    expect(status([plan], "2026-12-01", [], 100_000).next?.amount).toBe(110_800);
   });
 });
 

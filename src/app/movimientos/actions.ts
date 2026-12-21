@@ -9,6 +9,7 @@ import { setFlash } from "@/lib/flash";
 import { firstFieldErrors, readForm, type FormState } from "@/lib/forms";
 import { formatMoney } from "@/lib/money";
 import { getBalances, openApp, type Db, type MovementKind } from "@/lib/movements/data";
+import { settleCard } from "@/lib/credit-card/data";
 import { DEBTS_PATH } from "@/lib/credit-card/paths";
 import {
   advanceSchema,
@@ -240,6 +241,8 @@ export async function saveMovement(
   });
   if (planError) return { message: SAVE_ERROR, values };
 
+  // Con una compra nueva cambia cuánto de cada pago de la tarjeta fue interés.
+  if (isCard) await settleCard(db, user.timeZone);
   const warning = kind === "expense" ? await negativeWarning(db, [pocket.kind]) : "";
   await setFlash(
     `${kind === "expense" ? "Gasto" : "Ingreso"} de ${formatMoney(movement.amount, { currency: user.currency })} ${id ? "actualizado" : "guardado"}${warning}`,
@@ -499,8 +502,9 @@ export async function saveAdvance(
 // --- Pago y cuadre de la tarjeta ----------------------------------------------
 
 /**
- * Guardar un pago de la tarjeta: un traslado de la cuenta o el efectivo a la tarjeta. Baja la
- * plata y la deuda por lo mismo y no cuenta como gasto. Lo que pasa de la cuota es abono.
+ * Guardar un pago de la tarjeta: un traslado de la cuenta o el efectivo a la tarjeta. No cuenta
+ * como gasto: la plata baja por todo el pago y la deuda solo por el capital, porque los intereses
+ * que cubrió quedan anotados en la tarjeta. Lo que pasa de la cuota es abono a capital.
  */
 export async function saveCardPayment(
   id: string | null,
@@ -546,6 +550,8 @@ export async function saveCardPayment(
         .single();
   if (saved.error) return { message: SAVE_ERROR, values };
   if (!saved.data) return { message: "Ese pago ya no existe.", values };
+  // Separa los intereses del pago: la deuda baja solo por el capital.
+  await settleCard(db, user.timeZone);
 
   const warning = await negativeWarning(db, [payment.pocket]);
   await setFlash(

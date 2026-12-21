@@ -127,6 +127,22 @@ async function Movement({ params, searchParams }: Props) {
     );
   }
 
+  // Los intereses que cubrió un pago de la tarjeta: los calcula la app, no se editan.
+  if (movement.origin === "statement" && movement.parent_id !== null) {
+    return (
+      <AutomaticDetail
+        title="Intereses de la tarjeta"
+        back={back}
+        rows={[
+          ["Valor", formatMoney(movement.amount, { currency: user.currency })],
+          ["Fecha", dayLabel(movement.occurred_on, todayInTimeZone(user.timeZone))],
+        ]}
+        note="Es la parte de tu pago que se fue en intereses. La app la anota sola para que la deuda baje solo por el capital. Si cambias o borras el pago, esto se ajusta solo."
+        link={{ href: DEBTS_PATH, label: "Ver la tarjeta" }}
+      />
+    );
+  }
+
   // Un avance de la tarjeta: se corrige con su formulario; el bolsillo donde entró no cambia.
   if (movement.kind === "transfer" && movement.pockets?.kind === "credit_card") {
     const form = await movementFormData(db, user, "expense");

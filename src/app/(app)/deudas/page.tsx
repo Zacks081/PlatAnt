@@ -3,9 +3,10 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { Screen, ScreenFallback } from "@/components/onboarding/screen";
+import { AppHeader } from "@/components/app/app-header";
 import { SPENDING_STATE } from "@/components/pay-periods/spending-cards";
 import { buttonVariants } from "@/components/ui/button";
-import { chargeCardFixedExpenses, getCardData } from "@/lib/credit-card/data";
+import { getCardData, settleCard } from "@/lib/credit-card/data";
 import {
   ADVANCE_PATH,
   CARD_PAY_PATH,
@@ -36,14 +37,14 @@ export default function DebtsPage() {
 async function Debts() {
   const { user, db } = await openApp();
   const today = todayInTimeZone(user.timeZone);
-  await chargeCardFixedExpenses(db);
+  await settleCard(db, user.timeZone);
   const [card, period] = await Promise.all([getCardData(db, user.timeZone), getCurrentPeriod(db)]);
   const money = (amount: number) => formatMoney(amount, { currency: user.currency });
 
   if (!card) {
     return (
       <Screen>
-        <Title />
+        <AppHeader name={user.name} title="Deudas" />
         <section className="flex flex-col gap-3 rounded-[28px] bg-card p-5">
           <p className="font-display text-lg font-semibold">No tienes tarjeta registrada</p>
           <p className="-mt-1.5 text-muted-foreground">
@@ -60,7 +61,7 @@ async function Debts() {
   const spending = period
     ? await getPeriodSpending(db, user, period.id, formatIsoDate(today), card)
     : null;
-  const { items, next } = cardStatus(card, today);
+  const { items, next, bill } = cardStatus(card, today);
   const debt = card.debt;
   // Lo pagado sale de la deuda real, para que cuadre con la cifra grande. El total solo suma lo
   // que aún se está pagando: lo ya terminado sale de la cuenta.
@@ -81,7 +82,7 @@ async function Debts() {
   return (
     <Screen>
       <div className="flex flex-col gap-3 text-[15px] leading-[1.35]">
-        <Title />
+        <AppHeader name={user.name} title="Deudas" />
 
         <section className={cn("flex flex-col gap-1 rounded-[28px] border p-5", state.card)}>
           <p className={state.text}>Hoy debes en total</p>
@@ -119,6 +120,37 @@ async function Debts() {
                 ? ` · ${money(short)} a la tarjeta`
                 : debt > 0 && ` · ya pagaste ${money(paid)} de ${money(original)}`}
           </p>
+          {bill && (
+            <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-white/10 pt-3">
+              <span className={state.text}>
+                Cuota este mes
+                {bill.amount > 0 && (
+                  <span className="text-[13px]">
+                    {" "}
+                    · {compareDates(bill.dueOn, today) < 0 ? "venció " : "vence "}
+                    {onDayLabel(formatIsoDate(bill.dueOn), today)}
+                  </span>
+                )}
+              </span>
+              {bill.paid || bill.amount > 0 ? (
+                <span className="flex items-baseline gap-2.5">
+                  <span className="font-semibold tabular-nums">
+                    {money(bill.paid ? bill.total : bill.amount)}
+                  </span>
+                  <span
+                    className={cn(
+                      "text-sm font-semibold",
+                      bill.paid ? "text-libre" : bill.late > 0 ? "text-gasto" : "text-apartado",
+                    )}
+                  >
+                    {bill.paid ? "Pagada" : bill.late > 0 ? "Atrasada" : "Pendiente"}
+                  </span>
+                </span>
+              ) : (
+                <span className={cn("font-semibold", state.strong)}>No tienes</span>
+              )}
+            </div>
+          )}
         </section>
 
         <section className="flex flex-col gap-4 rounded-[28px] bg-card px-5 pt-[18px] pb-5">
@@ -197,14 +229,6 @@ async function Debts() {
         )}
       </div>
     </Screen>
-  );
-}
-
-function Title() {
-  return (
-    <header className="flex h-11 items-center pb-1 pl-2">
-      <h1 className="font-display text-[28px] font-bold tracking-[-0.02em]">Deudas</h1>
-    </header>
   );
 }
 

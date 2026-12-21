@@ -8,7 +8,7 @@ import { z } from "zod";
 import { ItemHeader, Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { todayInTimeZone } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { chargeCardFixedExpenses } from "@/lib/credit-card/data";
+import { settleCard } from "@/lib/credit-card/data";
 import { openApp } from "@/lib/movements/data";
 import { dayLabel, onDayLabel } from "@/lib/movements/format";
 import { safeReturnPath } from "@/lib/movements/validation";
@@ -47,7 +47,7 @@ async function FixedPocket({ params, searchParams }: Props) {
   const back = safeReturnPath([(await searchParams).volver].flat()[0] ?? QUINCENA_PATH);
 
   const { user, db } = await openApp();
-  await chargeCardFixedExpenses(db);
+  await settleCard(db, user.timeZone);
   const pocket = await getFixedPocket(db, id);
   if (!pocket) notFound();
 
