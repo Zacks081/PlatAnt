@@ -23,7 +23,27 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "categories": {
+            "alert_settings": {
+                  Row: {
+                    "budgets": boolean,"cash_reminder": boolean,"days_before": number,"payday": boolean,"same_day": boolean,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "budgets"?: boolean,"cash_reminder"?: boolean,"days_before"?: number,"payday"?: boolean,"same_day"?: boolean,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "budgets"?: boolean,"cash_reminder"?: boolean,"days_before"?: number,"payday"?: boolean,"same_day"?: boolean,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "alert_settings_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"categories": {
                   Row: {
                     "archived_at": string | null,"created_at": string,"icon": string,"id": string,"is_ant": boolean,"is_system": boolean,"kind": Database["public"]['Enums']["category_kind"],"name": string,"user_id": string
                   }
@@ -320,6 +340,46 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"push_subscriptions": {
+                  Row: {
+                    "auth": string,"created_at": string,"endpoint": string,"id": string,"p256dh": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "auth": string,"created_at"?: string,"endpoint": string,"id"?: string,"p256dh": string,"user_id"?: string
+                  }
+                  Update: {
+                    "auth"?: string,"created_at"?: string,"endpoint"?: string,"id"?: string,"p256dh"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "push_subscriptions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"sent_alerts": {
+                  Row: {
+                    "key": string,"sent_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "key": string,"sent_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "key"?: string,"sent_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "sent_alerts_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"set_asides": {
                   Row: {
