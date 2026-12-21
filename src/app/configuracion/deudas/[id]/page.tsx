@@ -36,11 +36,11 @@ async function Debt({ params }: Props) {
       <ItemHeader
         backHref={stepPath(5)}
         title={debt ? "Deuda" : "Nueva deuda"}
-        action={debt && <DeleteButton action={deleteDebt.bind(null, debt.id)} />}
+        action={debt && <DeleteButton action={deleteDebt.bind(null, debt.id, stepPath(5))} />}
       />
       <DebtForm
         key={debt?.id ?? "nueva"}
-        action={saveDebt.bind(null, debt?.id ?? null)}
+        action={saveDebt.bind(null, debt?.id ?? null, stepPath(5))}
         today={todayInTimeZone(user.timeZone)}
         askSplit={user.payFrequency === "biweekly"}
         initial={
@@ -52,6 +52,7 @@ async function Debt({ params }: Props) {
             installmentAmount: debt.installment_amount,
             paymentDay: debt.payment_day,
             installmentsRemaining: debt.installments_remaining,
+            monthlyRate: debt.monthly_rate === null ? null : Number(debt.monthly_rate),
             split: debt.split,
           }
         }

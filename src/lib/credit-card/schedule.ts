@@ -56,7 +56,7 @@ const onDay = (date: YearMonth, day: number): CalendarDate => ({
 });
 
 /** El primer «día X del mes» desde una fecha: ese mismo día cuenta si `sameDay`. */
-function nextOnDay(date: CalendarDate, day: number, sameDay: boolean): CalendarDate {
+export function nextOnDay(date: CalendarDate, day: number, sameDay: boolean): CalendarDate {
   const candidate = onDay(date, day);
   const order = compareDates(candidate, date);
   return order > 0 || (sameDay && order === 0) ? candidate : onDay(addMonths(date, 1), day);
@@ -104,8 +104,8 @@ export function installment(item: PlanShape, number: number, monthlyRate: number
 }
 
 /** Una cuota del calendario, con lo que le falta por pagar después de los pagos. */
-export type Due = {
-  item: CardItem;
+export type Due<I = CardItem> = {
+  item: I;
   number: number;
   dueOn: CalendarDate;
   amount: number;
@@ -163,12 +163,35 @@ export function cardDues(
     )
     .map(({ due }) => due);
 
+  const interest = allocatePayments(
+    dues,
+    payments,
+    (paidOn) => billDueOn(paidOn, terms),
+    (due, paidOn) => compareDates(due.item.startsOn, paidOn) <= 0,
+  );
+  return { dues, interest };
+}
+
+/**
+ * Aplica los pagos a las cuotas (las cambia) y dice cuánto de cada pago fue interés.
+ * Cada pago cubre primero la cuota que se está cobrando (`billOn` de su fecha) y lo atrasado, de
+ * lo más viejo a lo más nuevo, y en cada cuota paga primero los intereses y luego el capital,
+ * como los bancos. Lo que sobra es abono a capital: termina las últimas cuotas sin sus intereses,
+ * así que se termina de pagar antes y la cuota siguiente sigue igual. Un pago solo cubre las
+ * cuotas que `covers` deja (en la tarjeta, lo que ya se había comprado).
+ */
+export function allocatePayments<I>(
+  dues: Due<I>[],
+  payments: readonly CardPayment[],
+  billOn: (paidOn: CalendarDate) => CalendarDate,
+  covers: (due: Due<I>, paidOn: CalendarDate) => boolean = () => true,
+): Map<string, number> {
   const interest = new Map<string, number>();
   for (const payment of payments.toSorted((a, b) => compareDates(a.paidOn, b.paidOn))) {
     let money = payment.amount;
     let paidInterest = 0;
-    const bill = billDueOn(payment.paidOn, terms);
-    const existing = dues.filter((due) => compareDates(due.item.startsOn, payment.paidOn) <= 0);
+    const bill = billOn(payment.paidOn);
+    const existing = dues.filter((due) => covers(due, payment.paidOn));
     for (const due of existing) {
       if (money === 0 || compareDates(due.dueOn, bill) > 0) break;
       const take = Math.min(money, due.left);
@@ -191,7 +214,7 @@ export function cardDues(
     }
     interest.set(payment.id, paidInterest);
   }
-  return { dues, interest };
+  return interest;
 }
 
 /**
@@ -224,7 +247,11 @@ export function paidBillShortfall(
 }
 
 /** Cómo va una compra o un avance: cuotas cubiertas, capital que falta y su próxima cuota. */
-export function itemStatus(item: CardItem, dues: readonly Due[], today: CalendarDate) {
+export function itemStatus<I extends { principal: number }>(
+  item: I,
+  dues: readonly Due<I>[],
+  today: CalendarDate,
+) {
   const own = dues.filter((due) => due.item === item);
   const open = own.filter((due) => due.left > 0);
   const next = open[0];
@@ -244,9 +271,10 @@ export function itemStatus(item: CardItem, dues: readonly Due[], today: Calendar
   };
 }
 
-export type CardItemStatus = ReturnType<typeof itemStatus>;
+export type CardItemStatus = ReturnType<typeof itemStatus<CardItem>>;
 
-const sumLeft = (dues: readonly Due[]) => dues.reduce((total, due) => total + due.left, 0);
+export const sumLeft = (dues: readonly Pick<Due<unknown>, "left">[]) =>
+  dues.reduce((total, due) => total + due.left, 0);
 
 /**
  * La tarjeta en una fecha:
@@ -337,17 +365,32 @@ export function cardReserve({ pending, debt, split, payDays, period }: ReserveIn
   const current = instanceKey(period.pay);
   let total = 0;
   for (const { item, dueOn, left } of pending) {
-    if (compareDates(dueOn, period.nextPayOn) < 0 || item.heldInFull) {
+    if (item.heldInFull) {
       total += left;
       continue;
     }
     const boughtThisPeriod = !item.isInitial && compareDates(item.startsOn, period.startsOn) >= 0;
-    if (boughtThisPeriod) continue;
-    for (const part of portions(left, split, payDays)) {
-      if (instanceKey(coveringPay(dueOn, part.slot, payDays)) <= current) total += part.amount;
-    }
+    if (boughtThisPeriod && compareDates(dueOn, period.nextPayOn) >= 0) continue;
+    total += dueReserve({ dueOn, left }, split, payDays, period, current);
   }
   return Math.min(total, Math.max(0, debt));
+}
+
+/**
+ * Cuánto de una cuota tiene que estar apartado en la quincena: completa si vence antes del
+ * próximo pago; si no, las partes que ya le tocaba apartar a esta quincena o a las anteriores.
+ */
+export function dueReserve(
+  { dueOn, left }: { dueOn: CalendarDate; left: number },
+  split: ExpenseSplit,
+  payDays: readonly number[],
+  period: ReserveInput["period"],
+  current = instanceKey(period.pay),
+): number {
+  if (compareDates(dueOn, period.nextPayOn) < 0) return left;
+  return portions(left, split, payDays)
+    .filter((part) => instanceKey(coveringPay(dueOn, part.slot, payDays)) <= current)
+    .reduce((total, part) => total + part.amount, 0);
 }
 
 /**

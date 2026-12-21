@@ -52,6 +52,8 @@ export function MovementList({
               const isWithdrawal = isTransfer && movement.pockets?.kind === "account";
               // Un pago de la tarjeta: plata que va de la cuenta o el efectivo a la tarjeta.
               const isCardPayment = isTransfer && movement.to_pocket?.kind === "credit_card";
+              // Un pago de otra deuda: plata que va a su bolsillo.
+              const isDebtPayment = isTransfer && movement.to_pocket?.kind === "debt";
               // Plata que sale de la tarjeta: un avance (con cuotas) o el cobro de un gasto fijo.
               const fromCard = isTransfer && movement.pockets?.kind === "credit_card";
               const isAdvance = fromCard && movement.installment_plans.length > 0;
@@ -71,11 +73,13 @@ export function MovementList({
                       ? "Cobro con tarjeta"
                       : isCardPayment
                         ? "Pago de tarjeta"
-                        : isWithdrawal
-                          ? "Retiro"
-                          : "Consignación"
+                        : isDebtPayment
+                          ? "Pago de deuda"
+                          : isWithdrawal
+                            ? "Retiro"
+                            : "Consignación"
                   : isReconciliation
-                    ? movement.pockets?.kind === "credit_card"
+                    ? movement.pockets?.kind === "credit_card" || movement.pockets?.kind === "debt"
                       ? cardReconciliationLabel(kind)
                       : reconciliationLabel(kind)
                     : isPayday
@@ -102,11 +106,13 @@ export function MovementList({
                         isPocketMove
                           ? "bolsillo"
                           : isTransfer
-                            ? fromCard || isCardPayment
-                              ? "avance"
-                              : isWithdrawal
-                                ? "retiro"
-                                : "consignacion"
+                            ? isDebtPayment
+                              ? "deudas"
+                              : fromCard || isCardPayment
+                                ? "avance"
+                                : isWithdrawal
+                                  ? "retiro"
+                                  : "consignacion"
                             : isReconciliation
                               ? "cuadre"
                               : movement.categories?.icon

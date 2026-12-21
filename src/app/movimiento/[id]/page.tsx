@@ -12,6 +12,7 @@ import { ItemHeader, Screen, ScreenFallback } from "@/components/onboarding/scre
 import { PaydayForm } from "@/components/pay-periods/payday-form";
 import { buttonVariants } from "@/components/ui/button";
 import { ADVANCE_POCKETS, DEBTS_PATH } from "@/lib/credit-card/paths";
+import { debtPath } from "@/lib/debts/paths";
 import { formatMoney } from "@/lib/money";
 import { getMovement, getTransferFee, openApp, type MovementRow } from "@/lib/movements/data";
 import { dayLabel, PAYDAY_LABEL, POCKET_LABELS } from "@/lib/movements/format";
@@ -30,6 +31,7 @@ import {
   deleteMovement,
   saveAdvance,
   saveCardPayment,
+  saveDebtPayment,
   saveMovement,
   saveTransfer,
 } from "../../movimientos/actions";
@@ -68,6 +70,43 @@ async function Movement({ params, searchParams }: Props) {
         today={todayInTimeZone(user.timeZone)}
         currency={user.currency}
       />
+    );
+  }
+
+  // Un pago de otra deuda: se corrige con el mismo formulario de la tarjeta.
+  const debtId = movement.to_pocket?.kind === "debt" ? movement.to_pocket.debt_id : null;
+  if (movement.kind === "transfer" && debtId) {
+    const today = todayInTimeZone(user.timeZone);
+    return (
+      <Screen>
+        <ItemHeader
+          backHref={back}
+          title="Pago de deuda"
+          action={
+            <ConfirmDelete
+              action={deleteMovement.bind(null, movement.id, back)}
+              title="¿Borrar este pago?"
+              description={`Se quita del historial: la plata vuelve y lo que debes en ${movement.to_pocket?.name ?? "la deuda"} sube otra vez. No se puede deshacer.`}
+            />
+          }
+        />
+        <CardPaymentForm
+          action={saveDebtPayment.bind(null, debtId, movement.id, back)}
+          pockets={ADVANCE_POCKETS}
+          shortcuts={null}
+          setAside={false}
+          currency={user.currency}
+          today={today}
+          minDate={addDays(today, -62)}
+          initial={{
+            amount: movement.amount,
+            pocket: movement.pockets?.kind === "cash" ? "cash" : "account",
+            date: movement.occurred_on,
+          }}
+          autoFocus={false}
+          label="Pago de deuda"
+        />
+      </Screen>
     );
   }
 
@@ -127,18 +166,23 @@ async function Movement({ params, searchParams }: Props) {
     );
   }
 
-  // Los intereses que cubrió un pago de la tarjeta: los calcula la app, no se editan.
+  // Los intereses que cubrió un pago de la tarjeta o de una deuda: los calcula la app.
   if (movement.origin === "statement" && movement.parent_id !== null) {
+    const ofDebt = movement.pockets?.kind === "debt" ? movement.pockets.debt_id : null;
     return (
       <AutomaticDetail
-        title="Intereses de la tarjeta"
+        title={movement.description ?? "Intereses"}
         back={back}
         rows={[
           ["Valor", formatMoney(movement.amount, { currency: user.currency })],
           ["Fecha", dayLabel(movement.occurred_on, todayInTimeZone(user.timeZone))],
         ]}
         note="Es la parte de tu pago que se fue en intereses. La app la anota sola para que la deuda baje solo por el capital. Si cambias o borras el pago, esto se ajusta solo."
-        link={{ href: DEBTS_PATH, label: "Ver la tarjeta" }}
+        link={
+          ofDebt
+            ? { href: debtPath(ofDebt), label: "Ver la deuda" }
+            : { href: DEBTS_PATH, label: "Ver la tarjeta" }
+        }
       />
     );
   }
@@ -278,11 +322,11 @@ async function Movement({ params, searchParams }: Props) {
 
   // Lo que registró un cuadre no se edita: si estuvo mal, se borra y se cuadra de nuevo.
   if (movement.origin === "reconciliation") {
-    const onCard = movement.pockets?.kind === "credit_card";
+    const onCard = movement.pockets?.kind === "credit_card" || movement.pockets?.kind === "debt";
     const label = onCard
       ? cardReconciliationLabel(movement.kind)
       : reconciliationLabel(movement.kind);
-    const pocket = POCKET_LABELS[movement.pockets?.kind ?? ""] ?? "";
+    const pocket = POCKET_LABELS[movement.pockets?.kind ?? ""] ?? movement.pockets?.name ?? "";
     const rows = [
       ["Valor", formatMoney(movement.amount, { currency: user.currency })],
       ["Bolsillo", pocket],

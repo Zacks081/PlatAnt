@@ -11,6 +11,8 @@ import { formatMoney } from "@/lib/money";
 import { getBalances, openApp, type Db, type MovementKind } from "@/lib/movements/data";
 import { settleCard } from "@/lib/credit-card/data";
 import { DEBTS_PATH } from "@/lib/credit-card/paths";
+import { settleDebts } from "@/lib/debts/data";
+import { debtPath } from "@/lib/debts/paths";
 import {
   advanceSchema,
   cardPaymentSchema,
@@ -598,4 +600,105 @@ export async function reconcileCard(_previous: FormState, formData: FormData): P
         : `Tarjeta cuadrada: ajuste a favor de ${money}`,
   );
   finish(DEBTS_PATH);
+}
+
+/**
+ * Guardar un pago de una deuda (no la tarjeta): un traslado de la cuenta o el efectivo a su
+ * bolsillo. Como en la tarjeta, no es un gasto: de la deuda baja el capital y los intereses (si
+ * tiene tasa) quedan anotados aparte. Se puede pagar más o menos que la cuota.
+ */
+export async function saveDebtPayment(
+  debtId: string,
+  id: string | null,
+  back: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { user, db } = await openApp();
+  const values = readForm(formData, ["amount", "pocket", "date"]);
+
+  const parsed = cardPaymentSchema.safeParse(values);
+  if (!parsed.success) return { errors: firstFieldErrors(parsed.error), values };
+  const payment = parsed.data;
+  if (compareDates(payment.date, todayInTimeZone(user.timeZone)) > 0) {
+    return { errors: { date: "La fecha no puede ser después de hoy." }, values };
+  }
+
+  const [{ data: debtPocket }, { data: source }] = await Promise.all([
+    db.from("pockets").select("id").eq("debt_id", idSchema.parse(debtId)).maybeSingle(),
+    db.from("pockets").select("id").eq("kind", payment.pocket).maybeSingle(),
+  ]);
+  if (!debtPocket) return { message: "Esa deuda ya no existe.", values };
+  if (!source) return { errors: { pocket: "Elige de dónde salió." }, values };
+
+  const row = {
+    amount: payment.amount,
+    occurred_on: formatIsoDate(payment.date),
+    pocket_id: source.id,
+  };
+  const saved = id
+    ? await db
+        .from("movements")
+        .update(row)
+        .eq("id", idSchema.parse(id))
+        .eq("kind", "transfer")
+        .eq("to_pocket_id", debtPocket.id)
+        .select("id")
+        .maybeSingle()
+    : await db
+        .from("movements")
+        .insert({ ...row, kind: "transfer", origin: "manual", to_pocket_id: debtPocket.id })
+        .select("id")
+        .single();
+  if (saved.error) return { message: SAVE_ERROR, values };
+  if (!saved.data) return { message: "Ese pago ya no existe.", values };
+  // Separa los intereses y, si quedó en cero, la marca como pagada.
+  await settleDebts(db, user.timeZone);
+
+  const warning = await negativeWarning(db, [payment.pocket]);
+  await setFlash(
+    `Pago de ${formatMoney(payment.amount, { currency: user.currency })} ${id ? "actualizado" : "guardado"}${warning}`,
+  );
+  finish(safeReturnPath(back));
+}
+
+/** Cuadrar una deuda con lo que dice quien presta. La diferencia queda en la deuda. */
+export async function reconcileDebt(
+  debtId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { user, db } = await openApp();
+  const values = readForm(formData, ["actual", "expected"]);
+
+  const parsed = reconcileSchema.safeParse(values);
+  if (!parsed.success) {
+    return { errors: { actual: "Escribe cuánto dice el banco que debes." }, values };
+  }
+  const { actual, expected } = parsed.data;
+
+  const { data: difference, error } = await db.rpc("reconcile_debt", {
+    p_debt: idSchema.parse(debtId),
+    p_expected: expected,
+    p_actual: -actual,
+  });
+  if (error?.code === "PA409") {
+    revalidatePath("/", "layout");
+    return {
+      message: "Tu deuda cambió mientras cuadrabas. Revisa la diferencia y vuelve a confirmar.",
+      values: { actual: values.actual },
+    };
+  }
+  if (error || difference === null) return { message: SAVE_ERROR, values };
+  await settleDebts(db, user.timeZone);
+
+  const money = formatMoney(Math.abs(difference), { currency: user.currency });
+  await setFlash(
+    difference === 0
+      ? "Todo en orden: tu deuda ya cuadraba"
+      : difference < 0
+        ? `Deuda cuadrada: intereses y cargos de ${money}`
+        : `Deuda cuadrada: ajuste a favor de ${money}`,
+  );
+  finish(debtPath(debtId));
 }

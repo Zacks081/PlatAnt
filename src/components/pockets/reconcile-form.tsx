@@ -101,7 +101,7 @@ export function ReconcileForm({ action, expected, currency, card = false }: Reco
   }
 
   function cardNote() {
-    if (!result) return "Mira la app del banco y escribe la deuda total de la tarjeta.";
+    if (!result) return "Mira la app del banco y escribe la deuda total.";
     if (result.kind === "none") return "Tu deuda ya cuadra con el banco: no se registra nada.";
     const after = `la deuda queda en ${money(actual ?? 0)}, igual que en el banco`;
     return worse

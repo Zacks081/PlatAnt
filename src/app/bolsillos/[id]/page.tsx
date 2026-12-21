@@ -9,6 +9,7 @@ import { ItemHeader, Screen, ScreenFallback } from "@/components/onboarding/scre
 import { todayInTimeZone } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { settleCard } from "@/lib/credit-card/data";
+import { settleDebts } from "@/lib/debts/data";
 import { openApp } from "@/lib/movements/data";
 import { dayLabel, onDayLabel } from "@/lib/movements/format";
 import { safeReturnPath } from "@/lib/movements/validation";
@@ -48,6 +49,7 @@ async function FixedPocket({ params, searchParams }: Props) {
 
   const { user, db } = await openApp();
   await settleCard(db, user.timeZone);
+  await settleDebts(db, user.timeZone);
   const pocket = await getFixedPocket(db, id);
   if (!pocket) notFound();
 

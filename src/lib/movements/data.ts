@@ -52,9 +52,13 @@ export async function getBalances(db: Db) {
 }
 
 export async function getPockets(db: Db) {
-  // Los bolsillos de los gastos fijos se manejan desde su propia pantalla, no en los formularios.
+  // Los bolsillos de gastos fijos, deudas y metas se manejan desde su pantalla, no en los formularios.
   return check(
-    await db.from("pockets").select("id, kind, name").neq("kind", "fixed_expense").order("kind"),
+    await db
+      .from("pockets")
+      .select("id, kind, name")
+      .in("kind", ["account", "cash", "credit_card"])
+      .order("kind"),
   );
 }
 
@@ -79,7 +83,7 @@ export async function getCategories(
 }
 
 const MOVEMENT_FIELDS =
-  "id, kind, origin, amount, occurred_on, description, category_id, pocket_id, to_pocket_id, parent_id, categories(name, icon), pockets!movements_user_id_pocket_id_fkey(kind, name, fixed_expense_id), to_pocket:pockets!movements_user_id_to_pocket_id_fkey(kind, name, fixed_expense_id), installment_plans(installments_count)" as const;
+  "id, kind, origin, amount, occurred_on, description, category_id, pocket_id, to_pocket_id, parent_id, categories(name, icon), pockets!movements_user_id_pocket_id_fkey(kind, name, fixed_expense_id, debt_id), to_pocket:pockets!movements_user_id_to_pocket_id_fkey(kind, name, fixed_expense_id, debt_id), installment_plans(installments_count)" as const;
 
 export type HistoryFilters = {
   /** Rango de fechas, o `null` para cualquier fecha. */
@@ -96,7 +100,8 @@ const NO_FILTERS: HistoryFilters = { range: null, type: null, categoryId: null, 
  * Lo que se ve en el historial: lo registrado a mano, los ajustes del cuadre de saldo, los
  * pagos de «Me pagaron» y lo que cada quincena pasa sola a los bolsillos.
  */
-const HISTORY_ORIGINS = ["manual", "reconciliation", "payday", "set_aside"] as const;
+// «statement»: los intereses que la app separa de cada pago de la tarjeta o de una deuda.
+const HISTORY_ORIGINS = ["manual", "reconciliation", "payday", "set_aside", "statement"] as const;
 
 /**
  * Movimientos del historial, del más reciente al más antiguo, de a `limit` por página.

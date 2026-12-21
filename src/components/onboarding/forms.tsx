@@ -505,6 +505,7 @@ type DebtFormProps = {
     installmentAmount: number;
     paymentDay: number;
     installmentsRemaining: number;
+    monthlyRate: number | null;
     split: string;
   };
 };
@@ -577,6 +578,19 @@ export function DebtForm({ action, today, askSplit, initial }: DebtFormProps) {
               maxLength={3}
               defaultValue={form.value("installmentsRemaining", monthly?.installmentsRemaining)}
               error={form.errors.installmentsRemaining}
+            />
+            <TextRow
+              name="monthlyRate"
+              label="Interés mensual"
+              placeholder="Opcional"
+              inputMode="decimal"
+              maxLength={5}
+              suffix="%"
+              defaultValue={form.value(
+                "monthlyRate",
+                monthly?.monthlyRate?.toLocaleString("es-CO") ?? "",
+              )}
+              error={form.errors.monthlyRate}
             />
             <SelectRow
               name="paymentDay"

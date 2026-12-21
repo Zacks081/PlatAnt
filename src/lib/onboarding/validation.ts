@@ -168,6 +168,7 @@ export const debtSchema = z
     installmentAmount: z.string(),
     paymentDay: z.string(),
     installmentsRemaining: z.string(),
+    monthlyRate: z.string().default("").pipe(optionalRate),
     split: z.enum(["first", "second", "half"], { error: "Elige de qué quincena sale." }),
   })
   .transform((data, context) => {
@@ -188,6 +189,7 @@ export const debtSchema = z
         installmentAmount: data.originalAmount,
         paymentDay: dueDate.day,
         installmentsRemaining: 1,
+        monthlyRate: null,
         split: data.split,
       };
     }
@@ -215,6 +217,7 @@ export const debtSchema = z
       installmentAmount: installmentAmount.data,
       paymentDay: paymentDay.data,
       installmentsRemaining: installmentsRemaining.data,
+      monthlyRate: data.monthlyRate,
       split: data.split,
     };
   });

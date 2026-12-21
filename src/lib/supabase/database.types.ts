@@ -71,14 +71,14 @@ isOneToOne: false
                   ]
                 },"debts": {
                   Row: {
-                    "closed_at": string | null,"created_at": string,"due_date": string | null,"id": string,"installment_amount": number,"installments_remaining": number,"name": string,"original_amount": number,"payment_day": number,"payment_type": Database["public"]['Enums']["debt_payment_type"],"split": Database["public"]['Enums']["expense_split"],"updated_at": string,"user_id": string
+                    "closed_at": string | null,"created_at": string,"due_date": string | null,"id": string,"installment_amount": number,"installments_remaining": number,"monthly_rate": number | null,"name": string,"original_amount": number,"payment_day": number,"payment_type": Database["public"]['Enums']["debt_payment_type"],"split": Database["public"]['Enums']["expense_split"],"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "closed_at"?: string | null,"created_at"?: string,"due_date"?: string | null,"id"?: string,"installment_amount": number,"installments_remaining": number,"name": string,"original_amount": number,"payment_day": number,"payment_type"?: Database["public"]['Enums']["debt_payment_type"],"split"?: Database["public"]['Enums']["expense_split"],"updated_at"?: string,"user_id"?: string
+                    "closed_at"?: string | null,"created_at"?: string,"due_date"?: string | null,"id"?: string,"installment_amount": number,"installments_remaining": number,"monthly_rate"?: number | null,"name": string,"original_amount": number,"payment_day": number,"payment_type"?: Database["public"]['Enums']["debt_payment_type"],"split"?: Database["public"]['Enums']["expense_split"],"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "closed_at"?: string | null,"created_at"?: string,"due_date"?: string | null,"id"?: string,"installment_amount"?: number,"installments_remaining"?: number,"name"?: string,"original_amount"?: number,"payment_day"?: number,"payment_type"?: Database["public"]['Enums']["debt_payment_type"],"split"?: Database["public"]['Enums']["expense_split"],"updated_at"?: string,"user_id"?: string
+                    "closed_at"?: string | null,"created_at"?: string,"due_date"?: string | null,"id"?: string,"installment_amount"?: number,"installments_remaining"?: number,"monthly_rate"?: number | null,"name"?: string,"original_amount"?: number,"payment_day"?: number,"payment_type"?: Database["public"]['Enums']["debt_payment_type"],"split"?: Database["public"]['Enums']["expense_split"],"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -271,17 +271,23 @@ isOneToOne: false
                   ]
                 },"pockets": {
                   Row: {
-                    "archived_at": string | null,"created_at": string,"fixed_expense_id": string | null,"id": string,"kind": Database["public"]['Enums']["pocket_kind"],"name": string,"user_id": string
+                    "archived_at": string | null,"created_at": string,"debt_id": string | null,"fixed_expense_id": string | null,"id": string,"kind": Database["public"]['Enums']["pocket_kind"],"name": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "archived_at"?: string | null,"created_at"?: string,"fixed_expense_id"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["pocket_kind"],"name": string,"user_id"?: string
+                    "archived_at"?: string | null,"created_at"?: string,"debt_id"?: string | null,"fixed_expense_id"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["pocket_kind"],"name": string,"user_id"?: string
                   }
                   Update: {
-                    "archived_at"?: string | null,"created_at"?: string,"fixed_expense_id"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["pocket_kind"],"name"?: string,"user_id"?: string
+                    "archived_at"?: string | null,"created_at"?: string,"debt_id"?: string | null,"fixed_expense_id"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["pocket_kind"],"name"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "pockets_debt_fkey"
+      columns: ["user_id","debt_id"]
+isOneToOne: false
+      referencedRelation: "debts"
+      referencedColumns: ["user_id","id"]
+    },{
       foreignKeyName: "pockets_fixed_expense_fkey"
       columns: ["user_id","fixed_expense_id"]
 isOneToOne: false
@@ -417,6 +423,9 @@ isOneToOne: false
               "balance": number,"kind": Database["public"]['Enums']["pocket_kind"],"name": string,"pocket_id": string
             }[]
                            },
+"reconcile_debt":
+{ Args: { "p_actual": number,"p_debt": string,"p_expected": number }; Returns: number
+                           },
 "reconcile_pocket":
 { Args: { "p_actual": number,"p_expected": number,"p_kind": Database["public"]['Enums']["pocket_kind"] }; Returns: number
                            },
@@ -446,7 +455,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "category_kind": "expense"|"income","debt_payment_type": "single"|"monthly","expense_split": "first"|"second"|"half","installment_plan_kind": "purchase"|"advance"|"subscription","movement_kind": "expense"|"income"|"transfer","movement_origin": "manual"|"opening_balance"|"reconciliation"|"statement"|"payday"|"set_aside","pay_frequency": "biweekly"|"monthly","pocket_kind": "account"|"cash"|"credit_card"|"fixed_expense","set_aside_source": "fixed_expense"|"card"|"debt"|"goal"
+            "category_kind": "expense"|"income","debt_payment_type": "single"|"monthly","expense_split": "first"|"second"|"half","installment_plan_kind": "purchase"|"advance"|"subscription","movement_kind": "expense"|"income"|"transfer","movement_origin": "manual"|"opening_balance"|"reconciliation"|"statement"|"payday"|"set_aside","pay_frequency": "biweekly"|"monthly","pocket_kind": "account"|"cash"|"credit_card"|"fixed_expense"|"debt"|"goal","set_aside_source": "fixed_expense"|"card"|"debt"|"goal"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -566,7 +575,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "category_kind": ["expense", "income"],"debt_payment_type": ["single", "monthly"],"expense_split": ["first", "second", "half"],"installment_plan_kind": ["purchase", "advance", "subscription"],"movement_kind": ["expense", "income", "transfer"],"movement_origin": ["manual", "opening_balance", "reconciliation", "statement", "payday", "set_aside"],"pay_frequency": ["biweekly", "monthly"],"pocket_kind": ["account", "cash", "credit_card", "fixed_expense"],"set_aside_source": ["fixed_expense", "card", "debt", "goal"]
+            "category_kind": ["expense", "income"],"debt_payment_type": ["single", "monthly"],"expense_split": ["first", "second", "half"],"installment_plan_kind": ["purchase", "advance", "subscription"],"movement_kind": ["expense", "income", "transfer"],"movement_origin": ["manual", "opening_balance", "reconciliation", "statement", "payday", "set_aside"],"pay_frequency": ["biweekly", "monthly"],"pocket_kind": ["account", "cash", "credit_card", "fixed_expense", "debt", "goal"],"set_aside_source": ["fixed_expense", "card", "debt", "goal"]
           }
         }
 } as const

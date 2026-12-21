@@ -30,6 +30,14 @@ describe("disponible y topes", () => {
     expect([result.day, result.periodDays]).toEqual([1, 15]);
   });
 
+  it("lo que se aparta para la tarjeta y las deudas baja el disponible una sola vez", () => {
+    const input = summary();
+    const result = periodSpending(input, 100, 150);
+    expect(result.committed).toBe(240 + 100 + 150);
+    expect(result.available).toBe(660 - 250);
+    expect([result.card, result.debts]).toEqual([100, 150]);
+  });
+
   it("pagar desde una reserva ya cubierta conserva el disponible", () => {
     expect(summary().available).toBe(660);
     expect(summary({ liquid: 660, protected: 0, fixedPaid: 240 }).available).toBe(660);

@@ -226,8 +226,16 @@ describe("deuda", () => {
       installmentAmount: 150_000,
       paymentDay: 30,
       installmentsRemaining: 6,
+      monthlyRate: null,
       split: "first",
     });
+  });
+
+  it("por cuotas: la tasa es opcional y acepta coma", () => {
+    expect(debtSchema.parse({ ...monthly, monthlyRate: "1,8" }).monthlyRate).toBe(1.8);
+    expect(errorsOf(debtSchema, { ...monthly, monthlyRate: "40" }).monthlyRate).toMatch(
+      /porcentaje/,
+    );
   });
 
   it("por cuotas: exige cuota, cuotas que faltan y día", () => {
@@ -257,6 +265,7 @@ describe("deuda", () => {
       installmentAmount: 900_000,
       paymentDay: 20,
       installmentsRemaining: 1,
+      monthlyRate: null,
       split: "first",
     });
   });
