@@ -5,13 +5,19 @@ import { formatIsoDate, todayInTimeZone } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import type { Db } from "@/lib/movements/data";
 import { getRecentPeriods } from "@/lib/pay-periods/data";
-import { getPeriodSpending } from "@/lib/pay-periods/spending-data";
+import { getPeriodReport } from "@/lib/reports/data";
 
 import { AssistantError, converse, type Content, type Tool } from "./gemini";
 import { getSummary } from "./insights";
 import { chatPrompt, SYSTEM_PROMPT } from "./prompts";
-import { unknownAmounts } from "./summary";
-import { amountsIn, closingSummary, questionAmounts, simulatePurchase } from "./tools";
+import { antFacts, unknownAmounts } from "./summary";
+import {
+  amountsIn,
+  closingBalancesSummary,
+  closingSummary,
+  questionAmounts,
+  simulatePurchase,
+} from "./tools";
 
 /** Preguntas al chat por usuario y por día. */
 export const CHAT_DAILY_LIMIT = 20;
@@ -63,7 +69,7 @@ export async function askAssistant(
 ): Promise<{ reply: string } | { error: keyof typeof CHAT_ERRORS }> {
   if ((await questionsLeft(db, user)) === 0) return { error: "limit" };
 
-  const [{ facts, amounts, spending, today }, history] = await Promise.all([
+  const [{ facts, amounts, spending }, history] = await Promise.all([
     getSummary(db, user),
     getChatHistory(db, CONTEXT_MESSAGES),
   ]);
@@ -107,7 +113,7 @@ export async function askAssistant(
     {
       name: "consultar_quincena_anterior",
       description:
-        "Devuelve el cierre de una quincena pasada: lo recibido, lo que quedó libre o faltó, y el gasto frente al tope de cada categoría.",
+        "Devuelve el cierre de una quincena pasada: lo recibido, lo que quedó libre o faltó, el gasto frente al tope de cada categoría, cómo terminaron la cuenta, el efectivo, los bolsillos y las metas, y sus gastos hormiga.",
       parameters: {
         type: "object",
         properties: {
@@ -122,9 +128,14 @@ export async function askAssistant(
         const back = Math.min(6, Math.max(1, Math.trunc(Number(cuantasAtras) || 1)));
         const period = (await getRecentPeriods(db, back + 1))[back];
         if (!period) return { error: "No hay quincenas registradas tan atrás." };
-        const closing = await getPeriodSpending(db, user, period.id, formatIsoDate(today));
-        if (!closing) return { error: "No se encontró esa quincena." };
-        return allow(closingSummary(closing, money));
+        // El mismo informe de la pantalla Informes, para que las cifras coincidan.
+        const report = await getPeriodReport(db, user, period.id);
+        if (!report) return { error: "No se encontró esa quincena." };
+        return allow({
+          ...closingSummary(report.spending, money),
+          comoTerminaste: report.closing && closingBalancesSummary(report.closing, money),
+          gastosHormiga: antFacts(report.ants, money),
+        });
       },
     },
   ];

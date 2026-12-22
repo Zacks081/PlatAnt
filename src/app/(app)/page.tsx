@@ -6,6 +6,7 @@ import { InsightCard, InsightCardFallback } from "@/components/assistant/insight
 import { MovementList } from "@/components/movements/movement-list";
 import { AvailableToday, SPENDING_STATE } from "@/components/pay-periods/spending-cards";
 import { Screen, ScreenFallback } from "@/components/onboarding/screen";
+import { AntNotice } from "@/components/reports/ant-notice";
 import { buttonVariants } from "@/components/ui/button";
 import { getCardData, settleCard } from "@/lib/credit-card/data";
 import { getDebtsData, settleDebts } from "@/lib/debts/data";
@@ -149,6 +150,12 @@ async function Home() {
         <Suspense fallback={<InsightCardFallback />}>
           <InsightCard />
         </Suspense>
+
+        {pay.period && (
+          <Suspense fallback={null}>
+            <AntNotice startsOn={pay.period.started_on} />
+          </Suspense>
+        )}
 
         {/* Antes del primer pago, o desde PAY_WINDOW_DAYS antes del siguiente. */}
         {(!pay.period || pay.next.open) && (

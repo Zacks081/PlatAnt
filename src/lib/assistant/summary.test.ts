@@ -79,6 +79,29 @@ describe("resumen para el asistente", () => {
     });
   });
 
+  it("lleva los gastos hormiga de la quincena, y sus cifras se pueden mencionar", () => {
+    const ants = {
+      total: 74_000,
+      count: 15,
+      categories: [
+        { name: "Domicilios", count: 6, amount: 36_000 },
+        { name: "Café", count: 9, amount: 38_000 },
+      ],
+    };
+    const { facts, amounts } = buildSummary(input({ ants }));
+    expect(facts.gastosHormigaDeLaQuincena).toEqual({
+      total: "$74.000",
+      compras: 15,
+      porCategoria: [
+        { categoria: "Domicilios", veces: 6, total: "$36.000" },
+        { categoria: "Café", veces: 9, total: "$38.000" },
+      ],
+    });
+    expect(amounts.has("$36.000")).toBe(true);
+    const none = { total: 0, count: 0, categories: [] };
+    expect(buildSummary(input({ ants: none })).facts.gastosHormigaDeLaQuincena).toBeNull();
+  });
+
   it("con datos mínimos, sin quincena ni metas, sigue armándose", () => {
     const { facts } = buildSummary(
       input({ period: null, goals: [], balances: { account: 0, cash: 0 } }),

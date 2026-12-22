@@ -3,6 +3,8 @@
  * una de estas, la app hace la cuenta y le devuelve las cifras ya escritas.
  */
 
+import type { ClosingBreakdown } from "@/lib/reports/reports";
+
 type Money = (amount: number) => string;
 
 export type PeriodNumbers = {
@@ -100,6 +102,28 @@ export function closingSummary(period: ClosingNumbers, money: Money) {
         seSalioDelTopePor:
           row.planned !== null && row.spent > row.planned ? money(row.spent - row.planned) : null,
       })),
+  };
+}
+
+/**
+ * Cómo terminó una quincena: cuenta, efectivo, cada bolsillo y cada meta, con lo aportado en la
+ * quincena. Las mismas cifras de «Cómo terminaste» en Informes.
+ */
+export function closingBalancesSummary(closing: ClosingBreakdown, money: Money) {
+  return {
+    enLaCuenta: money(closing.account),
+    enEfectivo: money(closing.cash),
+    bolsillosDeGastosFijos: closing.pockets.map((pocket) => ({
+      nombre: pocket.name,
+      saldo: money(pocket.balance),
+    })),
+    metas: closing.goals.map((goal) => ({
+      nombre: goal.name,
+      saldoAlCierre: money(goal.balance),
+      aportadoEnLaQuincena: goal.contributed > 0 ? money(goal.contributed) : null,
+      sacadoEnLaQuincena: goal.contributed < 0 ? money(-goal.contributed) : null,
+    })),
+    saldoFinal: money(closing.total),
   };
 }
 

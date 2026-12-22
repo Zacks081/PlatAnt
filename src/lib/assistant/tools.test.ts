@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { formatMoney } from "@/lib/money";
 
-import { amountsIn, closingSummary, questionAmounts, simulatePurchase } from "./tools";
+import {
+  amountsIn,
+  closingBalancesSummary,
+  closingSummary,
+  questionAmounts,
+  simulatePurchase,
+} from "./tools";
 
 const money = (amount: number) => formatMoney(amount);
 const period = {
@@ -107,5 +113,43 @@ describe("montos escritos en la pregunta", () => {
     expect(questionAmounts("unos tenis de 220 mil", money)).toEqual(["$220.000"]);
     expect(questionAmounts("un celular de 1,5 millones", money)).toEqual(["$1.500.000"]);
     expect(questionAmounts("¿Cómo voy el 15?", money)).toEqual([]);
+  });
+});
+
+describe("cómo terminó una quincena, para el asistente", () => {
+  it("escribe los saldos de Informes, sin negativos en lo aportado", () => {
+    const summary = closingBalancesSummary(
+      {
+        account: 412_000,
+        cash: 38_000,
+        pockets: [{ name: "Arriendo", balance: 350_000 }],
+        goals: [
+          { name: "Viaje", balance: 640_000, contributed: 80_000 },
+          { name: "Moto", balance: 100_000, contributed: -20_000 },
+        ],
+        total: 1_540_000,
+      },
+      money,
+    );
+    expect(summary).toEqual({
+      enLaCuenta: "$412.000",
+      enEfectivo: "$38.000",
+      bolsillosDeGastosFijos: [{ nombre: "Arriendo", saldo: "$350.000" }],
+      metas: [
+        {
+          nombre: "Viaje",
+          saldoAlCierre: "$640.000",
+          aportadoEnLaQuincena: "$80.000",
+          sacadoEnLaQuincena: null,
+        },
+        {
+          nombre: "Moto",
+          saldoAlCierre: "$100.000",
+          aportadoEnLaQuincena: null,
+          sacadoEnLaQuincena: "$20.000",
+        },
+      ],
+      saldoFinal: "$1.540.000",
+    });
   });
 });
