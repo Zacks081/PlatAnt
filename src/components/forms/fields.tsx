@@ -54,10 +54,14 @@ type RowProps = {
 
 function Row({ label, htmlFor, labelId, errorId, error, children }: RowProps) {
   return (
-    <div className="flex flex-col">
+    // La etiqueta se ilumina mientras se escribe en su campo: así se ve cuál está activo.
+    <div className="group/row flex flex-col">
       <div className="flex min-h-14 items-center justify-between gap-3">
         {htmlFor ? (
-          <label htmlFor={htmlFor} className="shrink-0 text-muted-foreground">
+          <label
+            htmlFor={htmlFor}
+            className="shrink-0 text-muted-foreground transition-colors group-focus-within/row:text-foreground"
+          >
             {label}
           </label>
         ) : (
@@ -515,7 +519,7 @@ export function SegmentedRow({ name, label, options, value, onChange }: Segmente
             data-value={option.value}
             onClick={() => onChange(option.value)}
             className={cn(
-              "flex h-[38px] items-center rounded-full px-3.5 font-semibold",
+              "flex h-11 items-center rounded-full px-3.5 font-semibold",
               focusRing,
               option.value === value ? "bg-foreground text-background" : "text-muted-foreground",
             )}
@@ -725,7 +729,7 @@ export function StepperRow({ name, label, value, onChange, min, max, error }: St
   const current = Number(value) || min;
   const step = (delta: number) => onChange(String(Math.min(max, Math.max(min, current + delta))));
   const buttonClass = cn(
-    "flex size-9 shrink-0 items-center justify-center rounded-full bg-border disabled:opacity-40",
+    "flex size-11 shrink-0 items-center justify-center rounded-full bg-border disabled:opacity-40",
     focusRing,
   );
   return (

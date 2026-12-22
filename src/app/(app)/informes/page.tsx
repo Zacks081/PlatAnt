@@ -4,8 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 
-import { AppHeader } from "@/components/app/app-header";
-import { Screen, ScreenFallback } from "@/components/onboarding/screen";
+import { SectionScreen, SectionScreenFallback } from "@/components/app/app-header";
 import {
   AntsCard,
   CategoryBars,
@@ -31,7 +30,7 @@ type Props = Pick<PageProps<"/informes">, "searchParams">;
 /** Informes: en qué se fue la plata, por quincena o por mes, y los gastos hormiga. */
 export default function ReportsPage({ searchParams }: Props) {
   return (
-    <Suspense fallback={<ScreenFallback />}>
+    <Suspense fallback={<SectionScreenFallback />}>
       <Reports searchParams={searchParams} />
     </Suspense>
   );
@@ -59,17 +58,14 @@ async function Reports({ searchParams }: Props) {
   }
 
   return (
-    <Screen>
-      <div className="flex flex-col gap-3 text-[15px] leading-[1.35]">
-        <AppHeader name={user.name} title="Informes" />
-        <ViewSwitch
-          monthly={monthParam !== undefined}
-          periodHref={REPORTS_PATH}
-          monthHref={monthReportPath(thisMonth)}
-        />
-        {content}
-      </div>
-    </Screen>
+    <SectionScreen name={user.name} title="Informes">
+      <ViewSwitch
+        monthly={monthParam !== undefined}
+        periodHref={REPORTS_PATH}
+        monthHref={monthReportPath(thisMonth)}
+      />
+      {content}
+    </SectionScreen>
   );
 }
 

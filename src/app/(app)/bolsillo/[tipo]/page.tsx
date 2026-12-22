@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { MovementList } from "@/components/movements/movement-list";
-import { BackLink, Screen, ScreenFallback } from "@/components/onboarding/screen";
+import { PageHeader, Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { buttonVariants } from "@/components/ui/button";
 import { todayInTimeZone } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
@@ -53,10 +53,7 @@ async function Pocket({ params }: Props) {
 
   return (
     <Screen>
-      <header className="flex min-h-11 items-center gap-3">
-        <BackLink href="/" label="Volver al inicio" />
-        <h1 className="font-display text-[28px] font-bold tracking-[-0.02em]">{nouns.name}</h1>
-      </header>
+      <PageHeader backHref="/" backLabel="Volver al inicio" title={nouns.name} />
 
       {/* En negativo, la tarjeta toma el color de alerta y explica qué hacer. */}
       <section

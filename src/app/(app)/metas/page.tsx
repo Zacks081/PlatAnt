@@ -3,8 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { AppHeader } from "@/components/app/app-header";
-import { Screen, ScreenFallback } from "@/components/onboarding/screen";
+import { SectionScreen, SectionScreenFallback } from "@/components/app/app-header";
 import { SPENDING_STATE } from "@/components/pay-periods/spending-cards";
 import { buttonVariants } from "@/components/ui/button";
 import { formatIsoDate, todayInTimeZone } from "@/lib/dates";
@@ -28,7 +27,7 @@ export const metadata: Metadata = { title: "Metas" };
 /** Metas: una tarjeta por meta con lo ahorrado, cómo va y cuánto aportar. */
 export default function GoalsPage() {
   return (
-    <Suspense fallback={<ScreenFallback />}>
+    <Suspense fallback={<SectionScreenFallback />}>
       <Goals />
     </Suspense>
   );
@@ -56,43 +55,32 @@ async function Goals() {
   const thisPeriod = user.payDays.length > 1 ? "esta quincena" : "este mes";
 
   return (
-    <Screen>
-      <div className="flex flex-col gap-3 text-[15px] leading-[1.35]">
-        <AppHeader
-          name={user.name}
-          title="Metas"
-          action={
-            <Link
-              href={NEW_GOAL_PATH}
-              className="flex h-11 items-center gap-1 rounded-full bg-primary pr-3.5 pl-2.5 text-sm font-semibold text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              <Plus aria-hidden="true" className="size-4" />
-              Nueva meta
-            </Link>
-          }
+    <SectionScreen name={user.name} title="Metas">
+      {goals.length === 0 && (
+        <section className="flex flex-col gap-2 rounded-[28px] bg-card p-5">
+          <p className="font-display text-lg font-semibold">Todavía no tienes metas</p>
+          <p className="text-muted-foreground">
+            Un viaje, una moto o un colchón para emergencias: ponle un valor y la app te dice cuánto
+            guardar de cada pago.
+          </p>
+        </section>
+      )}
+
+      {goals.map((goal) => (
+        <GoalCard
+          key={goal.id}
+          goal={goal}
+          status={goalStatus(goal, today, user.payDays, spending?.range ?? null)}
+          money={money}
+          thisPeriod={thisPeriod}
         />
+      ))}
 
-        {goals.length === 0 && (
-          <section className="flex flex-col gap-2 rounded-[28px] bg-card p-5">
-            <p className="font-display text-lg font-semibold">Todavía no tienes metas</p>
-            <p className="text-muted-foreground">
-              Un viaje, una moto o un colchón para emergencias: ponle un valor y la app te dice
-              cuánto guardar de cada pago.
-            </p>
-          </section>
-        )}
-
-        {goals.map((goal) => (
-          <GoalCard
-            key={goal.id}
-            goal={goal}
-            status={goalStatus(goal, today, user.payDays, spending?.range ?? null)}
-            money={money}
-            thisPeriod={thisPeriod}
-          />
-        ))}
-      </div>
-    </Screen>
+      <Link href={NEW_GOAL_PATH} className={buttonVariants({ className: "mt-2 w-full" })}>
+        <Plus aria-hidden="true" />
+        Nueva meta
+      </Link>
+    </SectionScreen>
   );
 }
 

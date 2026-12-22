@@ -47,7 +47,10 @@ export function AuthForm({ action, fields, submitLabel, pendingLabel }: AuthForm
               key={field.name}
               className={`group/field flex flex-col gap-1 py-3.5 ${index > 0 ? "border-t border-border" : ""}`}
             >
-              <label htmlFor={inputId} className="text-[13px] text-muted-foreground">
+              <label
+                htmlFor={inputId}
+                className="text-[13px] text-muted-foreground transition-colors group-focus-within/field:text-foreground"
+              >
                 {field.label}
               </label>
               <div className="flex items-center gap-2">

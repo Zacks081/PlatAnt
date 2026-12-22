@@ -121,7 +121,7 @@ export function ChatBox({
                 placeholder="Pregúntale algo"
                 aria-label="Tu pregunta"
                 enterKeyHint="send"
-                className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
+                className="h-11 min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
               />
               <button
                 type="submit"

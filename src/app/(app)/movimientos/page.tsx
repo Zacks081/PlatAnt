@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { HistoryFilters } from "@/components/movements/history-filters";
 import { MovementList } from "@/components/movements/movement-list";
-import { BackLink, Screen, ScreenFallback } from "@/components/onboarding/screen";
+import { PageHeader, Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { todayInTimeZone } from "@/lib/dates";
 import {
   getCategories,
@@ -93,10 +93,7 @@ async function Movements({ searchParams }: Props) {
 
   return (
     <Screen>
-      <header className="flex min-h-11 items-center gap-3">
-        <BackLink href="/" label="Volver al inicio" />
-        <h1 className="font-display text-[28px] font-bold tracking-[-0.02em]">Movimientos</h1>
-      </header>
+      <PageHeader backHref="/" backLabel="Volver al inicio" title="Movimientos" />
 
       <HistoryFilters
         period={period}

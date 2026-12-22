@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { BackLink, Screen, ScreenFallback } from "@/components/onboarding/screen";
+import { PageHeader, Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { AntThresholdForm } from "@/components/reports/ant-threshold-form";
 import { getCategories, openApp } from "@/lib/movements/data";
 import { SETTINGS_PATH } from "@/lib/onboarding/steps";
@@ -31,10 +31,7 @@ async function AntSettings() {
   const marked = categories.filter((category) => category.is_ant).map((category) => category.name);
   return (
     <Screen>
-      <header className="flex min-h-11 items-center gap-3">
-        <BackLink href={SETTINGS_PATH} label="Volver a Ajustes" />
-        <h1 className="font-display text-[28px] font-bold tracking-[-0.02em]">Gastos hormiga</h1>
-      </header>
+      <PageHeader backHref={SETTINGS_PATH} backLabel="Volver a Ajustes" title="Gastos hormiga" />
       <AntThresholdForm
         action={saveAntThreshold}
         threshold={threshold}

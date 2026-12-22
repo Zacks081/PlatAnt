@@ -36,7 +36,7 @@ export async function saveAntThreshold(
     .from("profiles")
     .update({ ant_threshold: parsed.data.threshold })
     .eq("id", user.id);
-  if (error) return { message: "No se pudo guardar. Intenta de nuevo.", values };
+  if (error) return { message: "No pudimos guardar. Intenta de nuevo en un momento.", values };
   await setFlash("Límite de gastos hormiga guardado");
   revalidatePath("/", "layout");
   redirect(SETTINGS_PATH);
