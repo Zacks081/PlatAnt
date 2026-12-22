@@ -53,7 +53,8 @@ export function CategoryForm({ action, kind, nameLocked, initial }: CategoryForm
       {kind === "expense" && (
         <p className="px-1 text-[13px] text-muted-foreground">
           Los gastos hormiga son los pequeños que se repiten sin que lo notes: un café, un snack, un
-          domicilio. Más adelante la app te mostrará cuánto suman.
+          domicilio. Si la marcas, sus compras pequeñas cuentan como hormiga desde la primera; lo
+          ves en Informes.
         </p>
       )}
 

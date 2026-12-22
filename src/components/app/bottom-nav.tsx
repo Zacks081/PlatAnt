@@ -22,6 +22,7 @@ import { ASSISTANT_PATH } from "@/lib/assistant/paths";
 import { DEBTS_PATH } from "@/lib/credit-card/paths";
 import { GOALS_PATH } from "@/lib/goals/paths";
 import { QUINCENA_PATH } from "@/lib/pay-periods/summary";
+import { REPORTS_PATH } from "@/lib/reports/paths";
 import { cn } from "@/lib/utils";
 
 const focusRing = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -30,7 +31,7 @@ const focusRing = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
 const SECTIONS = [
   { label: "Inicio", icon: House, href: "/" },
   { label: "Bolsillos", icon: Wallet, href: QUINCENA_PATH },
-  { label: "Informes", icon: ChartPie },
+  { label: "Informes", icon: ChartPie, href: REPORTS_PATH },
   { label: "Metas", icon: Target, href: GOALS_PATH },
   { label: "Deudas", icon: CreditCard, href: DEBTS_PATH },
   { label: "Asistente", icon: Bot, href: ASSISTANT_PATH },

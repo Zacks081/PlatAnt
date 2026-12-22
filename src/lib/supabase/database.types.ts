@@ -369,14 +369,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "created_at": string,"currency": string,"id": string,"monthly_income": number | null,"name": string,"onboarding_completed": boolean,"onboarding_step": number,"pay_days": (number)[],"pay_frequency": Database["public"]['Enums']["pay_frequency"],"time_zone": string,"updated_at": string
+                    "ant_threshold": number,"created_at": string,"currency": string,"id": string,"monthly_income": number | null,"name": string,"onboarding_completed": boolean,"onboarding_step": number,"pay_days": (number)[],"pay_frequency": Database["public"]['Enums']["pay_frequency"],"time_zone": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"currency"?: string,"id": string,"monthly_income"?: number | null,"name": string,"onboarding_completed"?: boolean,"onboarding_step"?: number,"pay_days"?: (number)[],"pay_frequency"?: Database["public"]['Enums']["pay_frequency"],"time_zone"?: string,"updated_at"?: string
+                    "ant_threshold"?: number,"created_at"?: string,"currency"?: string,"id": string,"monthly_income"?: number | null,"name": string,"onboarding_completed"?: boolean,"onboarding_step"?: number,"pay_days"?: (number)[],"pay_frequency"?: Database["public"]['Enums']["pay_frequency"],"time_zone"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"currency"?: string,"id"?: string,"monthly_income"?: number | null,"name"?: string,"onboarding_completed"?: boolean,"onboarding_step"?: number,"pay_days"?: (number)[],"pay_frequency"?: Database["public"]['Enums']["pay_frequency"],"time_zone"?: string,"updated_at"?: string
+                    "ant_threshold"?: number,"created_at"?: string,"currency"?: string,"id"?: string,"monthly_income"?: number | null,"name"?: string,"onboarding_completed"?: boolean,"onboarding_step"?: number,"pay_days"?: (number)[],"pay_frequency"?: Database["public"]['Enums']["pay_frequency"],"time_zone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -526,6 +526,11 @@ isOneToOne: false
                            },
 "pocket_balances":
 { Args: Record<PropertyKey, never>; Returns: {
+              "balance": number,"kind": Database["public"]['Enums']["pocket_kind"],"name": string,"pocket_id": string
+            }[]
+                           },
+"pocket_balances_at":
+{ Args: { "p_before": string }; Returns: {
               "balance": number,"kind": Database["public"]['Enums']["pocket_kind"],"name": string,"pocket_id": string
             }[]
                            },

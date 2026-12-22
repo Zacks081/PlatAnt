@@ -34,7 +34,27 @@ export type SummaryInput = {
   } | null;
   goals: readonly { name: string; target: number; saved: number; reserve: number }[];
   alerts: readonly Alert[];
+  /** Los gastos hormiga de la quincena en curso (los mismos de Informes). */
+  ants?: { total: number; count: number; categories: readonly AntRow[] } | null;
 };
+
+type AntRow = { name: string; count: number; amount: number };
+
+/** Los gastos hormiga, para el resumen o una herramienta del chat. */
+export function antFacts(
+  ants: { total: number; count: number; categories: readonly AntRow[] },
+  money: (amount: number) => string,
+) {
+  return {
+    total: money(ants.total),
+    compras: ants.count,
+    porCategoria: ants.categories.map((row) => ({
+      categoria: row.name,
+      veces: row.count,
+      total: money(row.amount),
+    })),
+  };
+}
 
 const STATUS = { good: "va bien", regular: "va justa", bad: "se pasó" } as const;
 
@@ -120,6 +140,8 @@ export function buildSummary(input: SummaryInput) {
       yaAhorradoYProtegido: money(goal.saved),
       aporteQueFaltaEstaQuincena: money(goal.reserve),
     })),
+    gastosHormigaDeLaQuincena:
+      input.ants && input.ants.total > 0 ? antFacts(input.ants, money) : null,
     avisos: input.alerts.map(
       (alert) => `${alert.text.before}${alert.text.name}${alert.text.after}`,
     ),

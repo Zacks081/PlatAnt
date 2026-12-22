@@ -8,6 +8,9 @@ import { getAlertSettings } from "@/lib/alerts/data";
 import { requireOnboardedUser } from "@/lib/auth/session";
 import { getCard, getDebts, getFixedExpenses, getGoals } from "@/lib/onboarding/data";
 import { stepPath, type StepNumber } from "@/lib/onboarding/steps";
+import { formatMoney } from "@/lib/money";
+import { getAntThreshold } from "@/lib/reports/data";
+import { ANT_SETTINGS_PATH } from "@/lib/reports/paths";
 import { createClient } from "@/lib/supabase/server";
 
 import { signOut } from "../(auth)/actions";
@@ -54,12 +57,13 @@ function StepLink({ step, label, value }: { step: StepNumber; label: string; val
 async function Settings() {
   const user = await requireOnboardedUser();
   const db = await createClient();
-  const [fixedExpenses, card, debts, goals, alertSettings] = await Promise.all([
+  const [fixedExpenses, card, debts, goals, alertSettings, antThreshold] = await Promise.all([
     getFixedExpenses(db),
     getCard(db),
     getDebts(db),
     getGoals(db),
     getAlertSettings(db),
+    getAntThreshold(db, user),
   ]);
   const count = (items: unknown[]) => (items.length > 0 ? String(items.length) : "Ninguno");
 
@@ -98,10 +102,22 @@ async function Settings() {
       <Group title="Tus movimientos">
         <Link
           href="/ajustes/categorias"
-          className={`${rowClass} rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50`}
+          className={`${rowClass} outline-none focus-visible:ring-3 focus-visible:ring-ring/50`}
         >
           <span>Categorías</span>
           <ChevronRight aria-hidden="true" className="size-[18px] shrink-0 text-muted-foreground" />
+        </Link>
+        <Link
+          href={ANT_SETTINGS_PATH}
+          className={`${rowClass} outline-none focus-visible:ring-3 focus-visible:ring-ring/50`}
+        >
+          <span>Gastos hormiga</span>
+          <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
+            <span className="truncate">
+              hasta {formatMoney(antThreshold, { currency: user.currency })}
+            </span>
+            <ChevronRight aria-hidden="true" className="size-[18px] shrink-0" />
+          </span>
         </Link>
       </Group>
 

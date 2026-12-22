@@ -10,6 +10,7 @@ import { goalStatus } from "@/lib/goals/schedule";
 import { getReconciliationBalance, type Db } from "@/lib/movements/data";
 import { getPayOverview } from "@/lib/pay-periods/data";
 import { getPeriodSpending } from "@/lib/pay-periods/spending-data";
+import { getCurrentAnts } from "@/lib/reports/data";
 
 import { AssistantError, generateText, geminiModel } from "./gemini";
 import { dailyPrompt, firstAnalysisPrompt, SYSTEM_PROMPT } from "./prompts";
@@ -31,9 +32,12 @@ export async function getSummary(db: Db, user: CurrentUser) {
     getGoalsData(db, user.timeZone),
     getAlerts(db, user),
   ]);
-  const spending = pay.period
-    ? await getPeriodSpending(db, user, pay.period.id, formatIsoDate(pay.today), card, debts, goals)
-    : null;
+  const [spending, ants] = pay.period
+    ? await Promise.all([
+        getPeriodSpending(db, user, pay.period.id, formatIsoDate(pay.today), card, debts, goals),
+        getCurrentAnts(db, user, pay.period.started_on),
+      ])
+    : [null, null];
   const summary = buildSummary({
     today: pay.today,
     currency: user.currency,
@@ -48,6 +52,7 @@ export async function getSummary(db: Db, user: CurrentUser) {
       reserve: goalStatus(goal, pay.today, user.payDays, spending?.range ?? null).reserve,
     })),
     alerts,
+    ants,
   });
   return { ...summary, spending, today: pay.today };
 }
