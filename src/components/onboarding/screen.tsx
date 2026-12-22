@@ -107,20 +107,40 @@ export function ScreenTitle({ title, description }: { title: string; description
   );
 }
 
+/** Encabezado de una pantalla interna con lista o detalle (Ajustes, Movimientos, un bolsillo…). */
+export function PageHeader({
+  backHref,
+  backLabel,
+  title,
+}: {
+  backHref: string;
+  backLabel: string;
+  title: string;
+}) {
+  return (
+    <header className="flex min-h-11 items-center gap-3">
+      <BackLink href={backHref} label={backLabel} />
+      <h1 className="font-display text-[28px] font-bold tracking-[-0.02em]">{title}</h1>
+    </header>
+  );
+}
+
 /** Encabezado de un formulario de un solo elemento (un gasto fijo, una deuda…). */
 export function ItemHeader({
   backHref,
+  backLabel = "Volver sin guardar",
   title,
   action,
 }: {
   backHref: string;
+  backLabel?: string;
   title: string;
   /** Algo a la derecha, como «Borrar». */
   action?: ReactNode;
 }) {
   return (
     <header className="flex min-h-11 items-center gap-3">
-      <BackLink href={backHref} label="Volver sin guardar" />
+      <BackLink href={backHref} label={backLabel} />
       <h1 className="min-w-0 flex-1 truncate font-display text-xl font-semibold">{title}</h1>
       {action}
     </header>

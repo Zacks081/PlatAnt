@@ -2,46 +2,76 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
 import { AlertsBell, AlertsBellFallback } from "@/components/app/alerts-bell";
+import { Screen } from "@/components/onboarding/screen";
 import { Wordmark } from "@/components/wordmark";
 import { SETTINGS_PATH } from "@/lib/onboarding/steps";
 
+// Mismo marco para todas las secciones de la barra de abajo: así el encabezado, la letra y
+// las separaciones no cambian de una sección a otra.
+const sectionClass = "flex flex-col gap-3 text-[15px] leading-[1.35]";
+
 /**
- * El encabezado de las secciones de la barra de abajo: el nombre de la app, la campana de
- * alertas y la inicial del usuario, que lleva a perfil y ajustes. El título de la sección solo
- * lo leen los lectores de pantalla; a la vista lo marca la barra de abajo. `action` va a la izquierda de la campana
- * (por ejemplo, «Nueva deuda»).
+ * Pantalla de una sección de la barra de abajo (Inicio, Bolsillos, Informes…): el encabezado
+ * con el nombre de la app, la campana y la inicial del usuario, y debajo el contenido.
+ * El título de la sección solo lo leen los lectores de pantalla; a la vista lo marca la barra
+ * de abajo.
  */
-export function AppHeader({
+export function SectionScreen({
   name,
   title,
-  action,
+  children,
 }: {
   name: string;
   title: string;
-  action?: ReactNode;
+  children: ReactNode;
 }) {
   return (
-    <header className="flex items-center justify-between pb-1 pl-2">
-      <h1 className="sr-only">{title}</h1>
-      <Wordmark className="text-[21px]" />
-      <div className="flex items-center gap-0.5">
-        {action && <div className="mr-1">{action}</div>}
-        <Suspense fallback={<AlertsBellFallback />}>
-          <AlertsBell />
-        </Suspense>
-        <Link
-          href={SETTINGS_PATH}
-          aria-label="Perfil y ajustes"
-          className="flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          <span
-            aria-hidden="true"
-            className="flex size-9 items-center justify-center rounded-full bg-secondary text-sm font-semibold"
-          >
-            {name.charAt(0).toUpperCase()}
-          </span>
-        </Link>
+    <Screen>
+      <div className={sectionClass}>
+        <header className="flex items-center justify-between pb-1 pl-2">
+          <h1 className="sr-only">{title}</h1>
+          <Wordmark className="text-[21px]" />
+          <div className="flex items-center gap-0.5">
+            <Suspense fallback={<AlertsBellFallback />}>
+              <AlertsBell />
+            </Suspense>
+            <Link
+              href={SETTINGS_PATH}
+              aria-label="Perfil y ajustes"
+              className="flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <span
+                aria-hidden="true"
+                className="flex size-9 items-center justify-center rounded-full bg-secondary text-sm font-semibold"
+              >
+                {name.charAt(0).toUpperCase()}
+              </span>
+            </Link>
+          </div>
+        </header>
+        {children}
       </div>
-    </header>
+    </Screen>
+  );
+}
+
+/** Lo que se ve mientras carga una sección: el mismo encabezado, para que nada salte. */
+export function SectionScreenFallback() {
+  return (
+    <Screen>
+      <div role="status" className={sectionClass}>
+        <span className="sr-only">Cargando</span>
+        <div aria-hidden="true" className="flex items-center justify-between pb-1 pl-2">
+          <Wordmark className="text-[21px]" />
+          <div className="flex items-center gap-0.5">
+            <AlertsBellFallback />
+            <span className="flex size-11 items-center justify-center">
+              <span className="size-9 rounded-full bg-secondary" />
+            </span>
+          </div>
+        </div>
+        <div aria-hidden="true" className="h-44 rounded-[28px] bg-card" />
+      </div>
+    </Screen>
   );
 }

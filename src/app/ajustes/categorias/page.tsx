@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { CategoryIcon } from "@/components/movements/category-icon";
-import { AddLink, BackLink, Screen, ScreenFallback } from "@/components/onboarding/screen";
+import { AddLink, PageHeader, Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { getCategories, openApp } from "@/lib/movements/data";
 import { SETTINGS_PATH } from "@/lib/onboarding/steps";
 
@@ -73,10 +73,7 @@ async function Categories() {
 
   return (
     <Screen>
-      <header className="flex min-h-11 items-center gap-3">
-        <BackLink href={SETTINGS_PATH} label="Volver a Ajustes" />
-        <h1 className="font-display text-[28px] font-bold tracking-[-0.02em]">Categorías</h1>
-      </header>
+      <PageHeader backHref={SETTINGS_PATH} backLabel="Volver a Ajustes" title="Categorías" />
       <CategoryGroup title="Gastos" categories={order(expense)} />
       <AddLink href="/ajustes/categorias/nuevo-gasto">Nueva categoría de gasto</AddLink>
       <CategoryGroup title="Ingresos" categories={order(income)} />

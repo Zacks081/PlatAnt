@@ -4,7 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { BackLink, Screen, ScreenFallback } from "@/components/onboarding/screen";
+import { ItemHeader, Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/money";
 import type { PendingPayment } from "@/lib/onboarding/data";
@@ -128,10 +128,11 @@ async function Summary() {
 
   return (
     <Screen>
-      <header className="flex min-h-11 items-center gap-3">
-        <BackLink href={stepPath(LAST_STEP)} label="Volver al paso anterior" />
-        <h1 className="font-display text-xl font-semibold">Así quedó tu plata</h1>
-      </header>
+      <ItemHeader
+        backHref={stepPath(LAST_STEP)}
+        backLabel="Volver al paso anterior"
+        title="Así quedó tu plata"
+      />
 
       <section className={cn("flex flex-col gap-1 rounded-[28px] border p-5", state.card)}>
         <p className={state.support}>Te quedan libres al mes</p>

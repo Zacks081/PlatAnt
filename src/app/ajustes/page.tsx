@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
-import { BackLink, Screen, ScreenFallback } from "@/components/onboarding/screen";
+import { PageHeader, Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { getAlertSettings } from "@/lib/alerts/data";
 import { requireOnboardedUser } from "@/lib/auth/session";
 import { getCard, getDebts, getFixedExpenses, getGoals } from "@/lib/onboarding/data";
@@ -69,10 +69,7 @@ async function Settings() {
 
   return (
     <Screen>
-      <header className="flex min-h-11 items-center gap-3">
-        <BackLink href="/" label="Volver al inicio" />
-        <h1 className="font-display text-[28px] font-bold tracking-[-0.02em]">Ajustes</h1>
-      </header>
+      <PageHeader backHref="/" backLabel="Volver al inicio" title="Ajustes" />
 
       <Group title="Tu plata">
         <StepLink

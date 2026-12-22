@@ -10,10 +10,10 @@ import { buttonVariants } from "@/components/ui/button";
 import { formatIsoDate, todayInTimeZone } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { openApp } from "@/lib/movements/data";
-import { dayLabel } from "@/lib/movements/format";
 import { getPreviousPeriod } from "@/lib/pay-periods/data";
 import { periodClosingPath } from "@/lib/pay-periods/spending";
 import { getPeriodSpending } from "@/lib/pay-periods/spending-data";
+import { rangeLabel } from "@/lib/reports/reports";
 import { QUINCENA_PATH } from "@/lib/pay-periods/summary";
 
 export const metadata: Metadata = { title: "Cierre de quincena" };
@@ -41,7 +41,7 @@ async function Closing({ params }: Props) {
       <ItemHeader backHref={QUINCENA_PATH} title="Cierre de quincena" />
       <section className="rounded-[28px] bg-card p-5">
         <p className="text-sm text-muted-foreground">
-          Del {dayLabel(spending.startsOn, today)} al {dayLabel(spending.asOf, today)}
+          {rangeLabel(spending.startsOn, spending.asOf, today.year)}
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
           {spending.available < 0 ? "Te faltó" : "Te quedó libre"}

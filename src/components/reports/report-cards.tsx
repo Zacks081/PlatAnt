@@ -230,14 +230,22 @@ function Line({
   note,
   value,
   tone,
+  divided,
 }: {
   label: string;
   note?: string;
   value: string;
   tone?: "libre" | "gasto" | "apartado";
+  /** Con una línea encima, para separar grupos. */
+  divided?: boolean;
 }) {
   return (
-    <div className="flex items-baseline justify-between gap-3">
+    <div
+      className={cn(
+        "flex items-baseline justify-between gap-3",
+        divided && "border-t border-border pt-3",
+      )}
+    >
       <dt className="flex min-w-0 flex-col gap-px">
         <span>{label}</span>
         {note && <span className="text-[13px] text-muted-foreground">{note}</span>}
@@ -256,8 +264,6 @@ function Line({
   );
 }
 
-const Divider = () => <div role="presentation" className="h-px bg-border" />;
-
 /** Lo que entró y salió. Un avance es plata prestada: va aparte y no suma como ingreso. */
 export function FlowsCard({
   flows,
@@ -274,7 +280,11 @@ export function FlowsCard({
   incomeNote: string;
   money: Money;
 }) {
-  const extra = flows.borrowed > 0 || flows.fees > 0 || flows.unrecordedIn > 0;
+  const extras = [
+    flows.unrecordedIn > 0 && "unrecorded",
+    flows.borrowed > 0 && "borrowed",
+    flows.fees > 0 && "fees",
+  ].filter(Boolean);
   return (
     <ReportCard title="Entró y salió">
       <dl className="flex flex-col gap-3">
@@ -285,19 +295,29 @@ export function FlowsCard({
           value={money(flows.outflow)}
           tone="gasto"
         />
-        {extra && <Divider />}
         {flows.unrecordedIn > 0 && (
-          <Line label="Entró sin registrar" note="Del cuadre" value={money(flows.unrecordedIn)} />
+          <Line
+            label="Entró sin registrar"
+            note="Del cuadre"
+            value={money(flows.unrecordedIn)}
+            divided={extras[0] === "unrecorded"}
+          />
         )}
         {flows.borrowed > 0 && (
           <Line
+            divided={extras[0] === "borrowed"}
             label="Plata prestada"
             note="Avance de la tarjeta: no cuenta como ingreso"
             value={money(flows.borrowed)}
           />
         )}
         {flows.fees > 0 && (
-          <Line label="Intereses y cargos" value={money(flows.fees)} tone="gasto" />
+          <Line
+            label="Intereses y cargos"
+            value={money(flows.fees)}
+            tone="gasto"
+            divided={extras[0] === "fees"}
+          />
         )}
       </dl>
     </ReportCard>
@@ -365,10 +385,10 @@ export function ClosingCard({ closing, money }: { closing: ClosingBreakdown; mon
             tone="apartado"
           />
         ))}
-        {closing.goals.length > 0 && <Divider />}
         {closing.goals.map((goal, index) => (
           <Line
             key={`${index}-${goal.name}`}
+            divided={index === 0}
             label={`Meta ${goal.name}`}
             note={
               goal.contributed > 0
@@ -381,8 +401,7 @@ export function ClosingCard({ closing, money }: { closing: ClosingBreakdown; mon
             tone="libre"
           />
         ))}
-        <Divider />
-        <div className="flex items-baseline justify-between gap-3">
+        <div className="flex items-baseline justify-between gap-3 border-t border-border pt-3">
           <dt className="font-semibold">Saldo final</dt>
           <dd className="font-display text-[22px] font-bold tabular-nums">
             {money(closing.total)}

@@ -3,11 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { AppHeader } from "@/components/app/app-header";
+import { SectionScreen, SectionScreenFallback } from "@/components/app/app-header";
 import { CategoryIcon } from "@/components/movements/category-icon";
 import { BudgetForm } from "@/components/pay-periods/budget-form";
 import { BudgetLines } from "@/components/pay-periods/spending-cards";
-import { Screen, ScreenFallback } from "@/components/onboarding/screen";
+import { buttonVariants } from "@/components/ui/button";
 import { compareDates, formatIsoDate, parseIsoDate, type CalendarDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { settleCard } from "@/lib/credit-card/data";
@@ -34,7 +34,7 @@ const focusRing = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
  */
 export default function PayPeriodPage() {
   return (
-    <Suspense fallback={<ScreenFallback />}>
+    <Suspense fallback={<SectionScreenFallback />}>
       <PayPeriod />
     </Suspense>
   );
@@ -68,9 +68,7 @@ async function PayPeriod() {
   const nextOn = onDayLabel(formatIsoDate(next.date), today);
 
   return (
-    <Screen>
-      <AppHeader name={user.name} title="Bolsillos" />
-
+    <SectionScreen name={user.name} title="Bolsillos">
       {period ? (
         <section className="flex flex-col gap-1 rounded-[28px] bg-card p-5">
           <div className="flex items-baseline justify-between gap-3">
@@ -79,7 +77,10 @@ async function PayPeriod() {
             </p>
             <Link
               href={`/movimiento/${period.movement_id}?volver=${encodeURIComponent(QUINCENA_PATH)}`}
-              className={cn("-my-2 rounded-full px-2 py-2 text-sm font-semibold", focusRing)}
+              className={cn(
+                "-my-3 flex min-h-11 items-center rounded-full px-2 text-sm font-semibold",
+                focusRing,
+              )}
             >
               Corregir
             </Link>
@@ -121,9 +122,15 @@ async function PayPeriod() {
           <p className="font-display text-xl font-semibold">Todavía no has registrado un pago</p>
           <p className="text-muted-foreground">
             Esperamos tu próximo pago {nextOn}
-            {next.days > 0 ? `, ${inDaysLabel(next.days)}` : ""}. Cuando te paguen, regístralo en
-            Inicio: desde ahí la app aparta lo de tus gastos fijos.
+            {next.days > 0 ? `, ${inDaysLabel(next.days)}` : ""}. Cuando te paguen, regístralo: la
+            app aparta sola lo de tus gastos fijos.
           </p>
+          <Link
+            href={`/me-pagaron?volver=${encodeURIComponent(QUINCENA_PATH)}`}
+            className={buttonVariants({ className: "mt-2 w-full" })}
+          >
+            Me pagaron
+          </Link>
         </section>
       )}
 
@@ -185,7 +192,7 @@ async function PayPeriod() {
           Ver el último cierre
         </Link>
       )}
-    </Screen>
+    </SectionScreen>
   );
 }
 

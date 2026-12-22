@@ -44,7 +44,7 @@ function Switch({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        "relative h-8 w-[52px] shrink-0 rounded-full outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50",
+        "relative h-8 w-[52px] shrink-0 rounded-full outline-none transition-colors after:absolute after:-inset-1.5 after:content-[''] focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50",
         checked ? "bg-libre" : "bg-[#2a302c]",
       )}
     >
@@ -198,7 +198,7 @@ export function AlertSettingsForm({
                   aria-label={days === 1 ? "1 día" : `${days} días`}
                   onClick={() => !checked && change({ daysBefore: days })}
                   className={cn(
-                    "h-10 rounded-full px-3 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                    "h-11 min-w-11 rounded-full px-3 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                     checked
                       ? "bg-foreground text-background"
                       : "bg-background text-muted-foreground",

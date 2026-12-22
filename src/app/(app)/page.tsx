@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { AppHeader } from "@/components/app/app-header";
+import { SectionScreen, SectionScreenFallback } from "@/components/app/app-header";
 import { InsightCard, InsightCardFallback } from "@/components/assistant/insight-card";
 import { MovementList } from "@/components/movements/movement-list";
 import { AvailableToday, SPENDING_STATE } from "@/components/pay-periods/spending-cards";
-import { Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { AntNotice } from "@/components/reports/ant-notice";
 import { buttonVariants } from "@/components/ui/button";
 import { getCardData, settleCard } from "@/lib/credit-card/data";
@@ -35,7 +34,7 @@ import { cn } from "@/lib/utils";
  */
 export default function HomePage() {
   return (
-    <Suspense fallback={<ScreenFallback />}>
+    <Suspense fallback={<SectionScreenFallback />}>
       <Home />
     </Suspense>
   );
@@ -73,174 +72,167 @@ async function Home() {
   const nextOn = onDayLabel(formatIsoDate(pay.next.date), pay.today);
 
   return (
-    <Screen>
-      <div className="flex flex-col gap-3 text-[15px] leading-[1.35]">
-        <AppHeader name={user.name} title="Inicio" />
-
-        <section
-          className={cn(
-            "flex flex-col gap-[18px] rounded-[28px] border px-5 pt-[22px] pb-5",
-            state?.card ?? "border-transparent bg-card",
-          )}
-        >
-          <div className="flex flex-col gap-1.5">
-            <p className={state?.text ?? "text-muted-foreground"}>Hola, {user.name}. Tienes</p>
-            <p className="font-display text-[clamp(40px,13.3vw,52px)] leading-none font-bold tracking-[-0.03em] tabular-nums">
-              {money(account + cash)}
-            </p>
-            {spending && state && (
-              <p className={cn("mt-1 text-sm", state.text)}>
-                <span className={cn("font-semibold", state.strong)}>
-                  {state.title}
-                  {spending.available < 0 && ` por ${money(-spending.available)}`}
-                </span>{" "}
-                · día {spending.day} de {spending.periodDays}
-              </p>
-            )}
-          </div>
-          <ul className="grid grid-cols-2 gap-2.5">
-            {pockets.map((pocket) => (
-              <li key={pocket.kind} className="min-w-0">
-                {/* Cada uno abre su pantalla, con su saldo, sus movimientos y el cuadre. */}
-                <Link
-                  href={POCKET_PATHS[pocket.kind]}
-                  className="flex min-w-0 flex-col gap-0.5 rounded-[16px] bg-white/7 px-3.5 py-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-white/12"
-                >
-                  <span className={cn("text-[13px]", state?.text ?? "text-muted-foreground")}>
-                    {pocket.label}
-                  </span>
-                  <span
-                    className={cn(
-                      "text-[17px] font-semibold tabular-nums",
-                      pocket.amount < 0 && "text-gasto",
-                    )}
-                  >
-                    {money(pocket.amount)}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {negative.length > 0 && (
-            <p className={cn("text-sm", state?.text ?? "text-muted-foreground")}>
-              <span className="font-semibold text-gasto">
-                {negative.length > 1
-                  ? "Tu cuenta y tu efectivo están en negativo."
-                  : `${capitalize(POCKET_NOUNS[negative[0].kind].your)} está en negativo.`}
+    <SectionScreen name={user.name} title="Inicio">
+      <section
+        className={cn(
+          "flex flex-col gap-[18px] rounded-[28px] border px-5 pt-[22px] pb-5",
+          state?.card ?? "border-transparent bg-card",
+        )}
+      >
+        <div className="flex flex-col gap-1.5">
+          <p className={state?.text ?? "text-muted-foreground"}>Hola, {user.name}. Tienes</p>
+          <p className="font-display text-[clamp(40px,13.3vw,52px)] leading-none font-bold tracking-[-0.03em] tabular-nums">
+            {money(account + cash)}
+          </p>
+          {spending && state && (
+            <p className={cn("mt-1 text-sm", state.text)}>
+              <span className={cn("font-semibold", state.strong)}>
+                {state.title}
+                {spending.available < 0 && ` por ${money(-spending.available)}`}
               </span>{" "}
-              Seguro falta registrar algo; tócalo para cuadrarlo.
+              · día {spending.day} de {spending.periodDays}
             </p>
           )}
-        </section>
-
-        {spending && (
-          <AvailableToday
-            spending={spending}
-            nextPay={
-              pay.next.days < 0
-                ? ["Esperábamos tu pago", nextOn]
-                : pay.next.days === 0
-                  ? ["Te pagan hoy"]
-                  : [`Te pagan ${nextOn},`, inDaysLabel(pay.next.days)]
-            }
-            money={money}
-          />
-        )}
-
-        <Suspense fallback={<InsightCardFallback />}>
-          <InsightCard />
-        </Suspense>
-
-        {pay.period && (
-          <Suspense fallback={null}>
-            <AntNotice startsOn={pay.period.started_on} />
-          </Suspense>
-        )}
-
-        {/* Antes del primer pago, o desde PAY_WINDOW_DAYS antes del siguiente. */}
-        {(!pay.period || pay.next.open) && (
-          <section className="flex flex-col gap-3 rounded-[28px] bg-card p-5">
-            <h2 className="font-display text-lg font-semibold">¿Ya te pagaron?</h2>
-            <p className="-mt-1.5 text-muted-foreground">
-              {pay.period
-                ? "Cuando te llegue, regístralo."
-                : `Regístralo para empezar a apartar. Lo esperamos ${nextOn}${pay.next.days > 0 ? `, ${inDaysLabel(pay.next.days)}` : ""}.`}
-            </p>
-            <Link
-              href={`/me-pagaron?volver=${encodeURIComponent("/")}`}
-              className={buttonVariants({ className: "w-full" })}
-            >
-              Me pagaron
-            </Link>
-          </section>
-        )}
-
-        {spending && (
-          <Upcoming
-            entries={[
-              ...pay.items
-                .filter((item) => item.paidAmount === null)
-                .map((item) => ({
-                  key: `${item.fixedExpenseId}:${item.dueOn}`,
-                  name: item.name,
-                  dueOn: item.dueOn,
-                  total: item.total,
-                  ...pocketProgress(item.balance, item.total),
-                })),
-              ...(cardNext
-                ? [
-                    {
-                      key: "tarjeta",
-                      name: "Tarjeta de crédito",
-                      dueOn: formatIsoDate(cardNext.dueOn),
-                      total: cardNext.amount,
-                      ...cardSetAside(spending, cardNext.amount),
-                    },
-                  ]
-                : []),
-              ...debtsNext.map(({ debt, next }) => ({
-                key: debt.id,
-                name: debt.name,
-                dueOn: formatIsoDate(next.dueOn),
-                total: next.amount,
-                ...cardSetAside(
-                  { card: spending.debts, available: spending.available },
-                  next.amount,
-                ),
-              })),
-            ]}
-            today={pay.today}
-            money={money}
-          />
-        )}
-
-        <section className="flex flex-col gap-2.5">
-          <div className="flex items-center justify-between gap-3 px-1">
-            <h2 className="font-display text-lg font-semibold">Últimos movimientos</h2>
-            {recent.length > 0 && (
+        </div>
+        <ul className="grid grid-cols-2 gap-2.5">
+          {pockets.map((pocket) => (
+            <li key={pocket.kind} className="min-w-0">
+              {/* Cada uno abre su pantalla, con su saldo, sus movimientos y el cuadre. */}
               <Link
-                href="/movimientos"
-                className="flex h-11 items-center rounded-full px-2 text-sm font-semibold text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                href={POCKET_PATHS[pocket.kind]}
+                className="flex min-w-0 flex-col gap-0.5 rounded-[16px] bg-white/7 px-3.5 py-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-white/12"
               >
-                Ver todos
+                <span className={cn("text-[13px]", state?.text ?? "text-muted-foreground")}>
+                  {pocket.label}
+                </span>
+                <span
+                  className={cn(
+                    "text-[17px] font-semibold tabular-nums",
+                    pocket.amount < 0 && "text-gasto",
+                  )}
+                >
+                  {money(pocket.amount)}
+                </span>
               </Link>
-            )}
-          </div>
-          {recent.length > 0 ? (
-            <MovementList
-              movements={recent}
-              today={todayInTimeZone(user.timeZone)}
-              currency={user.currency}
-              back="/"
-            />
-          ) : (
-            <p className="rounded-[24px] bg-card p-5 text-muted-foreground">
-              Todavía no has registrado movimientos. Toca el botón + para agregar el primero.
-            </p>
-          )}
+            </li>
+          ))}
+        </ul>
+        {negative.length > 0 && (
+          <p className={cn("text-sm", state?.text ?? "text-muted-foreground")}>
+            <span className="font-semibold text-gasto">
+              {negative.length > 1
+                ? "Tu cuenta y tu efectivo están en negativo."
+                : `${capitalize(POCKET_NOUNS[negative[0].kind].your)} está en negativo.`}
+            </span>{" "}
+            Seguro falta registrar algo; tócalo para cuadrarlo.
+          </p>
+        )}
+      </section>
+
+      {spending && (
+        <AvailableToday
+          spending={spending}
+          nextPay={
+            pay.next.days < 0
+              ? ["Esperábamos tu pago", nextOn]
+              : pay.next.days === 0
+                ? ["Te pagan hoy"]
+                : [`Te pagan ${nextOn},`, inDaysLabel(pay.next.days)]
+          }
+          money={money}
+        />
+      )}
+
+      <Suspense fallback={<InsightCardFallback />}>
+        <InsightCard />
+      </Suspense>
+
+      {pay.period && (
+        <Suspense fallback={null}>
+          <AntNotice startsOn={pay.period.started_on} />
+        </Suspense>
+      )}
+
+      {/* Antes del primer pago, o desde PAY_WINDOW_DAYS antes del siguiente. */}
+      {(!pay.period || pay.next.open) && (
+        <section className="flex flex-col gap-3 rounded-[28px] bg-card p-5">
+          <h2 className="font-display text-lg font-semibold">¿Ya te pagaron?</h2>
+          <p className="-mt-1.5 text-muted-foreground">
+            {pay.period
+              ? "Cuando te llegue, regístralo."
+              : `Regístralo para empezar a apartar. Lo esperamos ${nextOn}${pay.next.days > 0 ? `, ${inDaysLabel(pay.next.days)}` : ""}.`}
+          </p>
+          <Link
+            href={`/me-pagaron?volver=${encodeURIComponent("/")}`}
+            className={buttonVariants({ className: "w-full" })}
+          >
+            Me pagaron
+          </Link>
         </section>
-      </div>
-    </Screen>
+      )}
+
+      {spending && (
+        <Upcoming
+          entries={[
+            ...pay.items
+              .filter((item) => item.paidAmount === null)
+              .map((item) => ({
+                key: `${item.fixedExpenseId}:${item.dueOn}`,
+                name: item.name,
+                dueOn: item.dueOn,
+                total: item.total,
+                ...pocketProgress(item.balance, item.total),
+              })),
+            ...(cardNext
+              ? [
+                  {
+                    key: "tarjeta",
+                    name: "Tarjeta de crédito",
+                    dueOn: formatIsoDate(cardNext.dueOn),
+                    total: cardNext.amount,
+                    ...cardSetAside(spending, cardNext.amount),
+                  },
+                ]
+              : []),
+            ...debtsNext.map(({ debt, next }) => ({
+              key: debt.id,
+              name: debt.name,
+              dueOn: formatIsoDate(next.dueOn),
+              total: next.amount,
+              ...cardSetAside({ card: spending.debts, available: spending.available }, next.amount),
+            })),
+          ]}
+          today={pay.today}
+          money={money}
+        />
+      )}
+
+      <section className="flex flex-col gap-2.5">
+        <div className="flex items-center justify-between gap-3 px-1">
+          <h2 className="font-display text-lg font-semibold">Últimos movimientos</h2>
+          {recent.length > 0 && (
+            <Link
+              href="/movimientos"
+              className="flex h-11 items-center rounded-full px-2 text-sm font-semibold text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              Ver todos
+            </Link>
+          )}
+        </div>
+        {recent.length > 0 ? (
+          <MovementList
+            movements={recent}
+            today={todayInTimeZone(user.timeZone)}
+            currency={user.currency}
+            back="/"
+          />
+        ) : (
+          <p className="rounded-[24px] bg-card p-5 text-muted-foreground">
+            Todavía no has registrado movimientos. Toca el botón + para agregar el primero.
+          </p>
+        )}
+      </section>
+    </SectionScreen>
   );
 }
 

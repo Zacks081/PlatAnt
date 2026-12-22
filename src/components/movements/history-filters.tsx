@@ -62,7 +62,7 @@ function Filter({ param, title, allLabel, options, value, clears = [] }: FilterP
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
         className={cn(
-          "flex h-10 shrink-0 items-center gap-1 rounded-full pr-3 pl-4 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+          "flex h-11 shrink-0 items-center gap-1 rounded-full pr-3 pl-4 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
           selected ? "bg-foreground text-background" : "bg-secondary text-foreground",
         )}
       >
