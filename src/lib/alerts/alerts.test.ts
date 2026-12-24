@@ -87,9 +87,9 @@ describe("alertas de pagos", () => {
       }),
     );
     expect(alerts.map((alert) => alert.text.after)).toEqual([
-      " vence mañana. Ya tienes la plata apartada.",
-      " vence el jue 24 dic. Tienes solo una parte apartada.",
-      " vence el vie 25 dic. Todavía no tienes nada apartado.",
+      " vence mañana. Ya tienes la plata separada.",
+      " vence el jue 24 dic. Tienes solo una parte separada.",
+      " vence el vie 25 dic. Todavía no tienes nada separado.",
     ]);
     expect(alerts.map((alert) => alert.tone)).toEqual(["warn", "warn", "info"]);
   });
@@ -119,7 +119,7 @@ describe("otras alertas", () => {
     const alerts = computeAlerts(input({ budgets }));
     expect(alerts.map((alert) => alert.kind)).toEqual(["over", "near"]);
     expect(alerts.map((alert) => alert.notifyKey)).toEqual(["over:q1:salidas", "near:q1:mercado"]);
-    expect(alerts[1].text.before).toBe("Vas en el 85 % del tope de ");
+    expect(alerts[1].text.before).toBe("Vas en el 85 % del presupuesto de ");
   });
 
   it("el cuadre de efectivo solo los domingos, si está prendido y no se ha cuadrado", () => {

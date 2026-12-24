@@ -196,14 +196,14 @@ function installmentsHint(
   rate: { monthly: number; estimated: boolean } | null,
 ): string {
   if (count === 1) {
-    return "Con 1 cuota la pagas completa en el próximo pago de la tarjeta, sin intereses. Se aparta desde tu próxima quincena.";
+    return "Con 1 cuota la pagas completa en el próximo pago de la tarjeta, sin intereses. Se separa desde tu próxima quincena.";
   }
   const monthly = rate?.monthly ?? 0;
   const first = amount
     ? installment({ kind: "purchase", principal: amount, installmentsCount: count }, 1, monthly)
     : null;
   const interest = `${monthly} %${rate?.estimated ? " estimado" : ""}`;
-  return `${first ? `La primera cuota es de unos ${formatMoney(first)} y van bajando` : "Cada cuota es una parte de la compra"}, con el interés de la tarjeta (${interest} al mes). Se apartan solas desde tu próxima quincena.`;
+  return `${first ? `La primera cuota es de unos ${formatMoney(first)} y van bajando` : "Cada cuota es una parte de la compra"}, con el interés de la tarjeta (${interest} al mes). Se separan solas desde tu próxima quincena.`;
 }
 
 type TransferFormProps = {

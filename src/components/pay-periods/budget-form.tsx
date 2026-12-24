@@ -31,19 +31,21 @@ export function BudgetForm({
         <MoneyRow
           key={category}
           name="amount"
-          label="Tope recomendado"
+          label="Presupuesto recomendado"
           defaultValue={entered ?? amounts[category]}
           error={state.errors?.amount}
         />
       </FieldCard>
-      <p className="px-1 text-xs text-muted-foreground">Guarda un tope de 0 para quitarlo.</p>
+      <p className="px-1 text-xs text-muted-foreground">
+        Guarda un presupuesto de 0 para quitarlo.
+      </p>
       {state.message && (
         <p role="alert" className="px-1 text-sm text-gasto">
           {state.message}
         </p>
       )}
       <Button type="submit" disabled={pending}>
-        {pending ? "Guardando…" : "Guardar tope"}
+        {pending ? "Guardando…" : "Guardar presupuesto"}
       </Button>
     </form>
   );

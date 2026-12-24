@@ -62,6 +62,9 @@ export function MovementList({
               // Lo que registró un cuadre de saldo: no tiene categoría, tiene nombre propio.
               const isReconciliation = !isTransfer && movement.origin === "reconciliation";
               const isPayday = movement.origin === "payday";
+              // El pago de un gasto fijo sale de su bolsillo y no tiene categoría.
+              const isFixedPayment =
+                kind === "expense" && movement.pockets?.kind === "fixed_expense";
               const pocket = pocketLabel(movement.pockets);
               // En un traslado, el «nombre» es qué fue y el detalle, de dónde a dónde.
               const category = isPocketMove
@@ -70,7 +73,7 @@ export function MovementList({
                   : fromGoal
                     ? `Retiro de ${movement.pockets?.name ?? ""}`
                     : toFixed
-                      ? `Apartado ${movement.to_pocket?.name ?? ""}`
+                      ? `Separado ${movement.to_pocket?.name ?? ""}`
                       : `Sacado de ${movement.pockets?.name ?? ""}`
                 : isTransfer
                   ? isAdvance
@@ -90,7 +93,9 @@ export function MovementList({
                       : reconciliationLabel(kind)
                     : isPayday
                       ? PAYDAY_LABEL
-                      : (movement.categories?.name ?? "Sin categoría");
+                      : isFixedPayment
+                        ? "Gasto fijo"
+                        : (movement.categories?.name ?? "Sin categoría");
               const installments = movement.installment_plans[0]?.installments_count ?? 1;
               const where = isAdvance
                 ? `${pocketLabel(movement.to_pocket)} · ${installments} ${installments === 1 ? "cuota" : "cuotas"}`
@@ -109,7 +114,7 @@ export function MovementList({
                   >
                     <CategoryIcon
                       icon={
-                        isPocketMove
+                        isPocketMove || isFixedPayment
                           ? "bolsillo"
                           : isTransfer
                             ? isDebtPayment

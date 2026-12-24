@@ -126,12 +126,12 @@ function GoalCard({
   const now = status.done
     ? ""
     : status.reserve > 0
-      ? ` De ${thisPeriod} se apartan ${money(status.reserve)}.`
+      ? ` De ${thisPeriod} se separan ${money(status.reserve)}.`
       : status.now > 0
         ? ` Ya aportaste ${money(status.now)} ${thisPeriod}.`
         : "";
 
-  const dotLabel = `${total} aportes en total: ${contributed} hechos${setAside ? `, 1 apartado ${thisPeriod}` : ""} y ${total - contributed - setAside} por hacer`;
+  const dotLabel = `${total} aportes en total: ${contributed} hechos${setAside ? `, 1 separado ${thisPeriod}` : ""} y ${total - contributed - setAside} por hacer`;
 
   return (
     <div className="flex flex-col gap-3">
@@ -195,7 +195,7 @@ function GoalCard({
             </span>
             <span className="flex items-center gap-1.5">
               <span aria-hidden="true" className="size-2 rounded-full bg-apartado" />
-              Apartado
+              Separado
             </span>
             <span className="flex items-center gap-1.5">
               <span

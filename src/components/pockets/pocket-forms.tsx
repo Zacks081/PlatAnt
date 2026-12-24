@@ -50,7 +50,7 @@ export function PocketMoveForm({
     state.values?.[name] ?? String(saved);
   const errors = state.errors ?? {};
   const pocket = goal ? pocketName : `Bolsillo ${pocketName}`;
-  const put = goal ? "aportas" : "apartas";
+  const put = goal ? "aportas" : "separas";
 
   return (
     <form action={formAction} noValidate className="flex flex-1 flex-col gap-5">
@@ -71,7 +71,7 @@ export function PocketMoveForm({
         <StaticRow label={goal ? "Meta" : "Bolsillo"} value={pocket} />
         <SelectRow
           name="source"
-          label={into ? (goal ? "Sale de" : "Apartar de") : goal ? "Vuelve a" : "Liberar en"}
+          label={into ? (goal ? "Sale de" : "Separar de") : "Vuelve a"}
           options={SOURCES}
           defaultValue={value("source", source)}
           error={errors.source}
@@ -90,7 +90,7 @@ export function PocketMoveForm({
           ? into
             ? "La plata sigue en tu cuenta o en efectivo, pero queda guardada para la meta: ya no está libre para gastar."
             : "La plata vuelve a estar libre para gastar."
-          : "La plata sigue en tu cuenta o en efectivo. Aquí solo cambia cuánto tienes apartado."}
+          : "La plata sigue en tu cuenta o en efectivo. Aquí solo cambia cuánto tienes separado."}
       </p>
 
       <div className="mt-auto flex flex-col gap-3 pt-4">
@@ -98,7 +98,7 @@ export function PocketMoveForm({
           {state.message}
         </p>
         <Button type="submit" size="lg" disabled={isPending} className="w-full">
-          {isPending ? "Guardando…" : into ? (goal ? "Aportar" : "Apartar") : "Sacar"}
+          {isPending ? "Guardando…" : into ? (goal ? "Aportar" : "Separar") : "Sacar"}
         </Button>
       </div>
     </form>

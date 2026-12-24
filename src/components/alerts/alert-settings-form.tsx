@@ -230,9 +230,9 @@ export function AlertSettingsForm({
           />
         </Row>
         <Row>
-          <span>Topes cerca o pasados</span>
+          <span>Presupuestos cerca o pasados</span>
           <Switch
-            label="Topes cerca o pasados"
+            label="Presupuestos cerca o pasados"
             checked={settings.budgets}
             onChange={(budgets) => change({ budgets })}
           />

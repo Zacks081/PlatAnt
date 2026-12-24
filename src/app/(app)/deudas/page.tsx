@@ -125,7 +125,7 @@ async function Debts() {
             {late > 0
               ? "Tienes un pago atrasado"
               : short > 0
-                ? "Falta apartar un pago"
+                ? "Falta separar un pago"
                 : debt > 0
                   ? "Vas al día"
                   : "No debes nada"}
@@ -133,7 +133,7 @@ async function Debts() {
           {late > 0
             ? ` · ${money(late)} ya venció`
             : short > 0
-              ? ` · faltan ${money(short)} por apartar`
+              ? ` · faltan ${money(short)} por separar`
               : debt > 0 && ` · ya pagaste ${money(paid)} de ${money(original)}`}
         </p>
         {debt > 0 && (
@@ -191,10 +191,10 @@ async function Debts() {
                       )}
                     />
                     {setAside.ready
-                      ? "ya apartado"
+                      ? "ya separado"
                       : setAside.held > 0
-                        ? `${money(setAside.held)} apartado`
-                        : "se aparta de tus quincenas"}
+                        ? `${money(setAside.held)} separado`
+                        : "se separa de tus quincenas"}
                   </>
                 )}
               </p>

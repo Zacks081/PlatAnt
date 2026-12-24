@@ -6,10 +6,11 @@ export const STEPS = [
   { number: 4, slug: "tarjeta", optional: true },
   { number: 5, slug: "deudas", optional: true },
   { number: 6, slug: "meta", optional: true },
+  { number: 7, slug: "presupuestos", optional: true },
 ] as const;
 
 export type StepNumber = (typeof STEPS)[number]["number"];
-export const LAST_STEP: StepNumber = 6;
+export const LAST_STEP: StepNumber = 7;
 
 export const SUMMARY_PATH = "/configuracion/resumen";
 export const SETTINGS_PATH = "/ajustes";

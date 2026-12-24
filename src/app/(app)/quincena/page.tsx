@@ -123,13 +123,13 @@ async function PayPeriod() {
           <p className="text-muted-foreground">
             Esperamos tu próximo pago {nextOn}
             {next.days > 0 ? `, ${inDaysLabel(next.days)}` : ""}. Cuando te paguen, regístralo: la
-            app aparta sola lo de tus gastos fijos.
+            app separa sola lo de tus gastos fijos.
           </p>
           <Link
             href={`/me-pagaron?volver=${encodeURIComponent(QUINCENA_PATH)}`}
             className={buttonVariants({ className: "mt-2 w-full" })}
           >
-            Me pagaron
+            Registrar pago de salario
           </Link>
         </section>
       )}
@@ -151,7 +151,7 @@ async function PayPeriod() {
           ) : (
             <p className="rounded-[24px] bg-card p-5 text-muted-foreground">
               {words.the.charAt(0).toUpperCase() + words.the.slice(1)} no tiene gastos fijos que
-              apartar.{" "}
+              separar.{" "}
               <Link href={stepPath(3)} className="font-semibold text-foreground underline">
                 Revisa tus gastos fijos
               </Link>
@@ -165,7 +165,7 @@ async function PayPeriod() {
         <section id="presupuestos" className="scroll-mt-3 rounded-[28px] bg-card p-5">
           <h2 className="font-display text-xl font-semibold">Presupuestos</h2>
           <div className="mt-2 flex items-center justify-between gap-2 text-sm">
-            <span className="text-muted-foreground">Sin asignar del saldo libre</span>
+            <span className="text-muted-foreground">Libre sin presupuesto</span>
             <strong className="tabular-nums">{money(spending.unassigned)}</strong>
           </div>
           <BudgetLines rows={spending.categories} money={money} />

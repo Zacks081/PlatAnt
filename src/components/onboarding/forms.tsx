@@ -12,15 +12,16 @@ import {
   SegmentedRow,
   SelectRow,
   TextRow,
-  type Option,
 } from "@/components/forms/fields";
 import { ItemList, Note, TotalLine } from "@/components/onboarding/screen";
 import { Button } from "@/components/ui/button";
-import { parseIsoDate, type CalendarDate } from "@/lib/dates";
+import { addDays, parseIsoDate, type CalendarDate } from "@/lib/dates";
 import { installment } from "@/lib/credit-card/schedule";
 import { emptyFormState, type FormState } from "@/lib/forms";
 import { formatMoney } from "@/lib/money";
 import { goalMonthlyContribution, type PayFrequency } from "@/lib/onboarding/estimate";
+import { NEW_CATEGORY, shortDate } from "@/lib/onboarding/labels";
+import { nextDueDate } from "@/lib/pockets/fixed";
 import { cn } from "@/lib/utils";
 
 /** Formularios del recorrido inicial. Los mismos sirven para editar desde Ajustes. */
@@ -86,15 +87,58 @@ function SplitField({
   );
 }
 
+/**
+ * Lo que ya estaba separado para algo. Solo se pregunta en la configuración inicial
+ * (`saved` es undefined fuera de ella).
+ */
+function SeparatedField({
+  form,
+  label,
+  saved,
+  note,
+  tone = "apartado",
+  onValueChange,
+}: {
+  form: ReturnType<typeof useForm>;
+  label: string;
+  saved: number | null | undefined;
+  note: ReactNode;
+  tone?: "apartado" | "libre";
+  onValueChange?: (amount: number) => void;
+}) {
+  if (saved === undefined) return null;
+  return (
+    <>
+      <FieldCard>
+        <MoneyRow
+          name="separated"
+          label={label}
+          tone={tone}
+          defaultValue={form.value("separated", saved || "")}
+          error={form.errors.separated}
+          onValueChange={(amount) => onValueChange?.(amount ?? 0)}
+        />
+      </FieldCard>
+      <Note>{note}</Note>
+    </>
+  );
+}
+
+/** Lo que falta para completar un pago, en pesos. */
+const missing = (total: number | null, separated: number) =>
+  formatMoney(Math.max(0, (total ?? 0) - separated));
+
 // --- Paso 1: ingresos -------------------------------------------------------
 
 type IncomeFormProps = {
   action: Action;
   submitLabel: string;
   initial: { monthlyIncome: number | null; payFrequency: PayFrequency; payDays: number[] };
+  /** El último pago, solo en la configuración inicial: con él se abre la primera quincena. */
+  firstPay?: { on: string; amount: number | null; today: CalendarDate };
 };
 
-export function IncomeForm({ action, submitLabel, initial }: IncomeFormProps) {
+export function IncomeForm({ action, submitLabel, initial, firstPay }: IncomeFormProps) {
   const form = useForm(action);
   const [frequency, setFrequency] = useState<string>(
     form.value("payFrequency", initial.payFrequency),
@@ -157,6 +201,28 @@ export function IncomeForm({ action, submitLabel, initial }: IncomeFormProps) {
           <input type="hidden" name="payDay2" value="" />
         )}
       </FieldCard>
+      {firstPay && (
+        <section className="flex flex-col gap-2.5">
+          <h2 className="px-1 font-display text-lg font-semibold">Tu último pago</h2>
+          <FieldCard>
+            <DateRow
+              name="firstPayOn"
+              label="Llegó el"
+              short
+              min={addDays(firstPay.today, -62)}
+              max={firstPay.today}
+              defaultValue={form.value("firstPayOn", firstPay.on)}
+              error={form.errors.firstPayOn}
+            />
+            <MoneyRow
+              name="firstPayAmount"
+              label="Valor"
+              defaultValue={form.value("firstPayAmount", firstPay.amount)}
+              error={form.errors.firstPayAmount}
+            />
+          </FieldCard>
+        </section>
+      )}
     </FormShell>
   );
 }
@@ -193,7 +259,7 @@ export function BalancesForm({ action, submitLabel, initial }: BalancesFormProps
         />
       </FieldCard>
       <TotalLine label="Tienes en total" amount={formatMoney(account + cash)} />
-      <Note>No tiene que ser exacto. Después puedes corregirlo cuando quieras.</Note>
+      <Note>No tiene que ser exacto. Más adelante puedes cuadrar el saldo cuando quieras.</Note>
     </FormShell>
   );
 }
@@ -202,9 +268,6 @@ export function BalancesForm({ action, submitLabel, initial }: BalancesFormProps
 
 type FixedExpenseFormProps = {
   action: Action;
-  categories: Option[];
-  /** La categoría «Otros»: al elegirla se puede escribir una categoría nueva. */
-  otherCategoryId: string | null;
   /** Si se cobra por quincena, se pregunta de cuál sale. */
   askSplit: boolean;
   /** Con tarjeta registrada se puede elegir que se pague con ella (cobro automático). */
@@ -212,11 +275,13 @@ type FixedExpenseFormProps = {
   initial?: {
     amount: number;
     name: string;
-    categoryId: string;
     dueDay: number;
     split: string;
     paidWith: string;
   };
+  /** Lo que ya tenía separado; undefined fuera de la configuración inicial. */
+  separated?: number | null;
+  today: CalendarDate;
 };
 
 const PAID_WITH_OPTIONS = [
@@ -226,17 +291,19 @@ const PAID_WITH_OPTIONS = [
 
 export function FixedExpenseForm({
   action,
-  categories,
-  otherCategoryId,
   askSplit,
   hasCard,
   initial,
+  separated,
+  today,
 }: FixedExpenseFormProps) {
   const form = useForm(action);
-  const [categoryId, setCategoryId] = useState(form.value("categoryId", initial?.categoryId));
   const [paidWith, setPaidWith] = useState(form.value("paidWith", initial?.paidWith ?? "account"));
   const [dueDay, setDueDay] = useState(form.value("dueDay", initial?.dueDay ?? 30));
+  const [amount, setAmount] = useState<number | null>(initial?.amount ?? null);
+  const [saved, setSaved] = useState<number>(separated ?? 0);
   const onCard = hasCard && paidWith === "credit_card";
+  const onboarding = separated !== undefined;
 
   return (
     <FormShell form={form} submitLabel="Guardar">
@@ -246,6 +313,7 @@ export function FixedExpenseForm({
         tone="gasto"
         defaultValue={form.value("amount", initial?.amount)}
         error={form.errors.amount}
+        onValueChange={setAmount}
       />
       <FieldCard>
         <TextRow
@@ -256,26 +324,6 @@ export function FixedExpenseForm({
           defaultValue={form.value("name", initial?.name)}
           error={form.errors.name}
         />
-        <SelectRow
-          name="categoryId"
-          label="Categoría"
-          options={categories}
-          defaultValue={categoryId}
-          onValueChange={setCategoryId}
-          error={form.errors.categoryId}
-        />
-        {otherCategoryId !== null && categoryId === otherCategoryId ? (
-          <TextRow
-            name="newCategory"
-            label="Nombre de la categoría"
-            placeholder="Mascotas, regalos…"
-            maxLength={40}
-            defaultValue={form.value("newCategory")}
-            error={form.errors.newCategory}
-          />
-        ) : (
-          <input type="hidden" name="newCategory" value="" />
-        )}
         <SelectRow
           name="dueDay"
           label="Día de pago"
@@ -298,13 +346,25 @@ export function FixedExpenseForm({
         )}
         <SplitField form={form} ask={askSplit} saved={initial?.split} />
       </FieldCard>
+      <SeparatedField
+        form={form}
+        label="Ya tienes separado"
+        saved={separated}
+        onValueChange={setSaved}
+        note={`¿Ya guardaste plata para este gasto? Ponla aquí: se suma a lo que tienes y no cuenta como libre.${
+          amount
+            ? ` Para el pago del ${shortDate(nextDueDate(today, Number(dueDay)))} te faltan ${missing(amount, saved)}.`
+            : ""
+        }`}
+      />
       {onCard ? (
         <Note>
           Cada día {dueDay} la app anota sola la compra en la tarjeta, a 1 cuota. Lo que tenías
-          apartado para este gasto pasa a la cuota de la tarjeta: no tienes que registrar nada.
+          separado para este gasto pasa a la cuota de la tarjeta: no tienes que registrar nada.
         </Note>
       ) : (
-        askSplit && (
+        askSplit &&
+        !onboarding && (
           <Note>
             Como te pagan dos veces al mes, dinos con cuál de los dos pagos cubres este gasto. Si lo
             cubres con los dos, elige «Mitad y mitad».
@@ -326,6 +386,10 @@ type CardFormProps = {
   plans: { href: string; name: string; detail: string; amount: string }[];
   /** Lo que se debe en total, ya con formato; `null` si todavía no hay nada. */
   debtTotal: string | null;
+  /** Lo que ya tenía separado para el pago; undefined fuera de la configuración inicial. */
+  separated?: number | null;
+  /** El próximo pago de la tarjeta, ya con formato; null si no se debe nada. */
+  nextPayment?: { on: string; amount: string } | null;
 };
 
 export function CardForm({
@@ -335,8 +399,11 @@ export function CardForm({
   askSplit,
   plans,
   debtTotal,
+  separated,
+  nextPayment,
 }: CardFormProps) {
   const form = useForm(action);
+  const onboarding = separated !== undefined;
 
   return (
     <FormShell form={form} submitLabel={submitLabel}>
@@ -387,11 +454,23 @@ export function CardForm({
         </Button>
       </section>
 
-      {debtTotal && <TotalLine label="Debes en total" amount={debtTotal} />}
-      <Note>
-        A cada cuota le sumamos el interés del mes. Si no sabes cuánto te cobran, déjalo vacío y
-        usamos 3 %.
-      </Note>
+      {!onboarding && debtTotal && <TotalLine label="Debes en total" amount={debtTotal} />}
+      <SeparatedField
+        form={form}
+        label="Separado para el pago"
+        saved={separated}
+        note={
+          nextPayment
+            ? `El próximo pago es el ${nextPayment.on}, de unos ${nextPayment.amount}. Lo que ya tengas separado para él no cuenta como libre.`
+            : "Lo que ya tengas separado para el próximo pago no cuenta como libre."
+        }
+      />
+      {!onboarding && (
+        <Note>
+          A cada cuota le sumamos el interés del mes. Si no sabes cuánto te cobran, déjalo vacío y
+          usamos 3 %.
+        </Note>
+      )}
     </FormShell>
   );
 }
@@ -508,9 +587,11 @@ type DebtFormProps = {
     monthlyRate: number | null;
     split: string;
   };
+  /** Lo que ya tenía separado para la cuota; undefined fuera de la configuración inicial. */
+  separated?: number | null;
 };
 
-export function DebtForm({ action, today, askSplit, initial }: DebtFormProps) {
+export function DebtForm({ action, today, askSplit, initial, separated }: DebtFormProps) {
   const form = useForm(action);
   const [paymentType, setPaymentType] = useState<string>(
     form.value("paymentType", initial?.paymentType ?? "monthly"),
@@ -518,6 +599,14 @@ export function DebtForm({ action, today, askSplit, initial }: DebtFormProps) {
   const isSingle = paymentType === "single";
   // Los datos de la mensualidad solo se muestran si la deuda guardada era de mensualidad.
   const monthly = initial?.paymentType === "monthly" ? initial : undefined;
+  // Para la nota de lo separado: cuánto y cuándo es el próximo pago.
+  const [total, setTotal] = useState<number | null>(initial?.originalAmount ?? null);
+  const [fee, setFee] = useState<number | null>(monthly?.installmentAmount ?? null);
+  const [day, setDay] = useState<string>(form.value("paymentDay", monthly?.paymentDay ?? 30));
+  const [dueDate, setDueDate] = useState<string>(form.value("dueDate", initial?.dueDate));
+  const [saved, setSaved] = useState<number>(separated ?? 0);
+  const nextOn = isSingle ? parseIsoDate(dueDate) : nextDueDate(today, Number(day));
+  const nextAmount = isSingle ? total : fee;
 
   return (
     <FormShell form={form} submitLabel="Guardar">
@@ -527,6 +616,7 @@ export function DebtForm({ action, today, askSplit, initial }: DebtFormProps) {
         tone="gasto"
         defaultValue={form.value("originalAmount", initial?.originalAmount)}
         error={form.errors.originalAmount}
+        onValueChange={setTotal}
       />
       <FieldCard>
         <TextRow
@@ -549,6 +639,11 @@ export function DebtForm({ action, today, askSplit, initial }: DebtFormProps) {
         />
         {isSingle ? (
           <>
+            {/* Los campos ocultos van primero: al final dejarían una línea de más. */}
+            <input type="hidden" name="installmentAmount" value="" />
+            <input type="hidden" name="paymentDay" value="" />
+            <input type="hidden" name="installmentsRemaining" value="" />
+            <input type="hidden" name="split" value="half" />
             <DateRow
               name="dueDate"
               label="Fecha de pago"
@@ -556,19 +651,18 @@ export function DebtForm({ action, today, askSplit, initial }: DebtFormProps) {
               max={{ year: today.year + 10, month: 12, day: 31 }}
               defaultValue={form.value("dueDate", initial?.dueDate)}
               error={form.errors.dueDate}
+              onValueChange={setDueDate}
             />
-            <input type="hidden" name="installmentAmount" value="" />
-            <input type="hidden" name="paymentDay" value="" />
-            <input type="hidden" name="installmentsRemaining" value="" />
-            <input type="hidden" name="split" value="half" />
           </>
         ) : (
           <>
+            <input type="hidden" name="dueDate" value="" />
             <MoneyRow
               name="installmentAmount"
               label="Cuota mensual"
               defaultValue={form.value("installmentAmount", monthly?.installmentAmount)}
               error={form.errors.installmentAmount}
+              onValueChange={setFee}
             />
             <TextRow
               name="installmentsRemaining"
@@ -599,12 +693,21 @@ export function DebtForm({ action, today, askSplit, initial }: DebtFormProps) {
               layout="grid"
               defaultValue={form.value("paymentDay", monthly?.paymentDay ?? 30)}
               error={form.errors.paymentDay}
+              onValueChange={setDay}
             />
             <SplitField form={form} ask={askSplit} saved={monthly?.split} />
-            <input type="hidden" name="dueDate" value="" />
           </>
         )}
       </FieldCard>
+      <SeparatedField
+        form={form}
+        label={isSingle ? "Separado para el pago" : "Separado para la cuota"}
+        saved={separated}
+        onValueChange={setSaved}
+        note={`Si ya separaste algo para ${isSingle ? "el pago" : "la próxima cuota"}${
+          nextOn ? ` (${shortDate(nextOn)})` : ""
+        }, ponlo aquí.${nextAmount ? ` Te faltarían ${missing(nextAmount, saved)}.` : ""}`}
+      />
     </FormShell>
   );
 }
@@ -622,10 +725,12 @@ type GoalFormProps = {
     contribution: number | null;
     split: string;
   };
+  /** Lo que ya llevaba ahorrado; undefined fuera de la configuración inicial. */
+  separated?: number | null;
 };
 
 /** Una meta lleva fecha, aporte fijo o las dos cosas. */
-export function GoalForm({ action, today, payFrequency, initial }: GoalFormProps) {
+export function GoalForm({ action, today, payFrequency, initial, separated }: GoalFormProps) {
   const form = useForm(action);
   const [amount, setAmount] = useState<number | null>(initial?.targetAmount ?? null);
   const [date, setDate] = useState<string>(form.value("targetDate", initial?.targetDate));
@@ -640,6 +745,15 @@ export function GoalForm({ action, today, payFrequency, initial }: GoalFormProps
   const monthly =
     amount && target ? goalMonthlyContribution({ targetAmount: amount, target, today }) : null;
   const unit = askSplit && split === "half" ? "por quincena" : "al mes";
+  const onboarding = separated !== undefined;
+  const [saved, setSaved] = useState<number>(separated ?? 0);
+  // Lo que falta, y cuánto sería por quincena (o al mes) para llegar a tiempo.
+  const left = Math.max(0, (amount ?? 0) - saved);
+  const leftMonthly =
+    left > 0 && target ? goalMonthlyContribution({ targetAmount: left, target, today }) : null;
+  const perPay =
+    contribution ?? (leftMonthly === null ? null : Math.ceil(leftMonthly / (askSplit ? 2 : 1)));
+  const perPayUnit = contribution !== null ? unit : askSplit ? "por quincena" : "al mes";
 
   return (
     <FormShell form={form} submitLabel="Guardar">
@@ -673,31 +787,47 @@ export function GoalForm({ action, today, payFrequency, initial }: GoalFormProps
         <MoneyRow
           name="contribution"
           label="Aporte fijo"
+          placeholder="Opcional"
           defaultValue={form.value("contribution", initial?.contribution)}
           onValueChange={setContribution}
           error={form.errors.contribution}
         />
       </FieldCard>
-      <div className="-mt-1 flex items-start justify-between gap-3">
-        <Note>
-          Ponle fecha, un aporte fijo o las dos cosas. Sin aporte fijo, la app te lo sugiere.
-        </Note>
-        {target && (
-          <button
-            type="button"
-            onClick={() => {
-              setDate("");
-              setDateKey((key) => key + 1);
-            }}
-            className="h-11 shrink-0 rounded-full px-2 text-sm font-semibold text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            Quitar la fecha
-          </button>
-        )}
-      </div>
+      {!onboarding && (
+        <div className="-mt-1 flex items-start justify-between gap-3">
+          <Note>
+            Ponle fecha, un aporte fijo o las dos cosas. Sin aporte fijo, la app te lo sugiere.
+          </Note>
+          {target && (
+            <button
+              type="button"
+              onClick={() => {
+                setDate("");
+                setDateKey((key) => key + 1);
+              }}
+              className="h-11 shrink-0 rounded-full px-2 text-sm font-semibold text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              Quitar la fecha
+            </button>
+          )}
+        </div>
+      )}
+
+      <SeparatedField
+        form={form}
+        label="Ya llevas ahorrado"
+        tone="libre"
+        saved={separated}
+        onValueChange={setSaved}
+        note={`Lo que ya tienes guardado para esta meta: queda en su bolsillo y no cuenta como libre.${
+          left > 0
+            ? ` Te faltan ${formatMoney(left)}${perPay ? `: unos ${formatMoney(perPay)} ${perPayUnit}` : ""}.`
+            : ""
+        }`}
+      />
 
       <input type="hidden" name="split" value={askSplit ? split : "half"} />
-      {(contribution !== null || monthly !== null) && (
+      {!onboarding && (contribution !== null || monthly !== null) && (
         <section className="flex flex-col gap-3.5 rounded-[24px] bg-card p-5">
           <p className="flex items-baseline justify-between gap-3">
             <span className="text-muted-foreground">
@@ -741,5 +871,118 @@ export function GoalForm({ action, today, payFrequency, initial }: GoalFormProps
         </section>
       )}
     </FormShell>
+  );
+}
+
+// --- Paso 7: presupuestos ---------------------------------------------------
+
+type BudgetFormProps = {
+  action: Action;
+  /** Las categorías que se pueden elegir: las que no tienen presupuesto y la que se edita. */
+  categories: { id: string; name: string }[];
+  initial?: { categoryId: string; amount: number };
+  /** «por quincena» o «al mes». */
+  period: string;
+};
+
+const ANT_OPTIONS = [
+  { value: "false", label: "No" },
+  { value: "true", label: "Sí" },
+];
+
+/** El presupuesto de una categoría, que puede ser una nueva. */
+export function BudgetForm({ action, categories, initial, period }: BudgetFormProps) {
+  const form = useForm(action);
+  const [categoryId, setCategoryId] = useState(form.value("categoryId", initial?.categoryId));
+  const [isAnt, setIsAnt] = useState(form.value("isAnt", "false"));
+  const isNew = categoryId === NEW_CATEGORY;
+
+  return (
+    <FormShell form={form} submitLabel="Guardar">
+      <HeroMoney
+        name="amount"
+        label={`Presupuesto ${period}`}
+        tone="libre"
+        defaultValue={form.value("amount", initial?.amount)}
+        error={form.errors.amount}
+      />
+      <FieldCard>
+        <SelectRow
+          name="categoryId"
+          label="Categoría"
+          options={categories.map((category) => ({ value: category.id, label: category.name }))}
+          action={{ value: NEW_CATEGORY, label: "Nueva categoría" }}
+          defaultValue={categoryId}
+          onValueChange={setCategoryId}
+          error={form.errors.categoryId}
+        />
+        {isNew && (
+          <>
+            <TextRow
+              name="newName"
+              label="Nombre"
+              placeholder="Mascotas, regalos…"
+              maxLength={40}
+              defaultValue={form.value("newName")}
+              error={form.errors.newName}
+            />
+            <SegmentedRow
+              name="isAnt"
+              label="Gasto hormiga"
+              options={ANT_OPTIONS}
+              value={isAnt}
+              onChange={setIsAnt}
+            />
+          </>
+        )}
+      </FieldCard>
+      {!isNew && <input type="hidden" name="newName" value="" />}
+      {!isNew && <input type="hidden" name="isAnt" value="false" />}
+      <Note>
+        {isNew
+          ? "La categoría queda creada para tus gastos, con este presupuesto. Los gastos hormiga son los pequeños que se repiten sin que lo notes."
+          : `Lo máximo que quieres gastar en esta categoría ${period === "al mes" ? "cada mes" : "cada quincena"}.`}
+      </Note>
+    </FormShell>
+  );
+}
+
+// --- Resumen: ajustar lo separado --------------------------------------------
+
+type SeparatedRowProps = {
+  action: Action;
+  kind: "fixed" | "goal" | "card" | "debt";
+  id: string;
+  label: string;
+  amount: number;
+};
+
+/**
+ * Una fila del reparto del resumen: al cambiar el valor y salir del campo se guarda, y el
+ * resumen se vuelve a calcular.
+ */
+export function SeparatedRow({ action, kind, id, label, amount }: SeparatedRowProps) {
+  const form = useForm(action);
+  const [value, setValue] = useState<number>(amount);
+
+  return (
+    <form
+      action={form.formAction}
+      noValidate
+      onBlur={(event) => {
+        if (value !== amount && !form.isPending) event.currentTarget.requestSubmit();
+      }}
+    >
+      <input type="hidden" name="kind" value={kind} />
+      <input type="hidden" name="id" value={id} />
+      <MoneyRow
+        name="separated"
+        label={label}
+        tone="apartado"
+        defaultValue={form.value("separated", amount || "")}
+        error={form.errors.separated ?? form.state.message}
+        onValueChange={(next) => setValue(next ?? 0)}
+      />
+    </form>
   );
 }

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { periodSpending, type SpendingInputs } from "@/lib/pay-periods/spending";
+import {
+  firstPeriodReserve,
+  periodSpending,
+  type SpendingInputs,
+} from "@/lib/pay-periods/spending";
 
 function summary(changes: Partial<SpendingInputs> = {}) {
   return periodSpending({
@@ -71,5 +75,21 @@ describe("disponible y topes", () => {
     expect(deficit.available).toBe(-140);
     expect(deficit.daily).toBe(0);
     expect(deficit.status).toBe("bad");
+  });
+});
+
+describe("lo separado para tarjeta y deudas en la primera quincena", () => {
+  const start = { year: 2026, month: 12, day: 15 };
+
+  it("es lo que dijo, menos lo que ya pagó desde el pago", () => {
+    const payments = [
+      { amount: 50, paidOn: { year: 2026, month: 12, day: 10 } }, // antes del pago: no cuenta
+      { amount: 30, paidOn: { year: 2026, month: 12, day: 18 } },
+    ];
+    expect(firstPeriodReserve(120, payments, start)).toBe(90);
+  });
+
+  it("nunca queda en negativo", () => {
+    expect(firstPeriodReserve(40, [{ amount: 100, paidOn: start }], start)).toBe(0);
   });
 });

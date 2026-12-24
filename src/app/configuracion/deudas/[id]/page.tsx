@@ -56,6 +56,7 @@ async function Debt({ params }: Props) {
             split: debt.split,
           }
         }
+        separated={user.onboardingCompleted ? undefined : (debt?.opening_separated ?? null)}
       />
     </Screen>
   );

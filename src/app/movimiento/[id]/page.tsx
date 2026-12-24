@@ -171,7 +171,7 @@ async function Movement({ params, searchParams }: Props) {
           ["Sale de", "Tarjeta"],
           ["Fecha", dayLabel(movement.occurred_on, todayInTimeZone(user.timeZone))],
         ]}
-        note="Lo anotó la app el día del cobro: la tarjeta pagó el gasto fijo y la deuda subió. Lo que tenías apartado en su bolsillo pasó a la cuota de la tarjeta. Si el banco cobró otro valor, cuadra la tarjeta."
+        note="Lo anotó la app el día del cobro: la tarjeta pagó el gasto fijo y la deuda subió. Lo que tenías separado en su bolsillo pasó a la cuota de la tarjeta. Si el banco cobró otro valor, cuadra la tarjeta."
         link={{ href: DEBTS_PATH, label: "Ver la tarjeta" }}
       />
     );
@@ -269,7 +269,7 @@ async function Movement({ params, searchParams }: Props) {
               <ConfirmDelete
                 action={deletePay.bind(null, latest.id, back)}
                 title="¿Borrar este pago?"
-                description="Se quita el ingreso y se cierra la quincena que abrió, con sus apartados. No se puede deshacer."
+                description="Se quita el ingreso y se cierra la quincena que abrió, con lo que separó. No se puede deshacer."
               />
             }
           />
@@ -278,7 +278,7 @@ async function Movement({ params, searchParams }: Props) {
             today={today}
             minDate={addDays(today, -62)}
             initial={{ amount: movement.amount, date: movement.occurred_on, pocket }}
-            note="Si cambias el valor o la fecha, los apartados de la quincena se ajustan solos."
+            note="Si cambias el valor o la fecha, lo que separó la quincena se ajusta solo."
             autoFocus={false}
             pay={{
               label: user.payDays.length > 1 ? "Quincena" : "Mes",
@@ -435,15 +435,12 @@ function PocketMovementDetail({
         ? `Aporte a ${pocket.name}`
         : `Retiro de ${pocket.name}`
       : into
-        ? `Apartado ${pocket.name}`
+        ? `Separado ${pocket.name}`
         : `Sacado de ${pocket.name}`;
   const rows = [
     ["Valor", formatMoney(movement.amount, { currency })],
     ...(isPayment
-      ? [
-          ["Categoría", movement.categories?.name ?? "Sin categoría"],
-          ["Sale de", label(movement.pockets?.kind, movement.pockets?.name)],
-        ]
+      ? [["Sale de", label(movement.pockets?.kind, movement.pockets?.name)]]
       : [
           ["Sale de", label(movement.pockets?.kind, movement.pockets?.name)],
           ["Entra a", label(movement.to_pocket?.kind, movement.to_pocket?.name)],
@@ -482,7 +479,7 @@ function PocketMovementDetail({
         <p className="px-1 text-[13px] text-muted-foreground">
           {byCard
             ? "Lo pagó la tarjeta el día del cobro: la app lo anotó sola y la plata del bolsillo pasó a la cuota de la tarjeta."
-            : "Lo apartó la quincena al registrar el pago. Para devolverlo a la cuenta, usa «Sacar» en el bolsillo."}
+            : "Lo separó la quincena al registrar el pago. Para devolverlo a la cuenta, usa «Sacar» en el bolsillo."}
         </p>
       )}
       {(pocket.fixed_expense_id || goal) && (

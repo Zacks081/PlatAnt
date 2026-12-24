@@ -7,7 +7,6 @@ type Split = "first" | "second" | "half";
 
 let ana: TestUser;
 let beto: TestUser;
-const categories = new Map<string, string>();
 
 function ok<T>(result: { data: T; error: { message: string } | null }): NonNullable<T> {
   if (result.error) throw new Error(result.error.message);
@@ -38,7 +37,6 @@ async function fixed(
         amount,
         due_day: dueDay,
         split,
-        category_id: categories.get(`${user.id}:Servicios`)!,
         created_at: createdAt,
       })
       .select("id")
@@ -80,10 +78,6 @@ async function setAsides(periodId: string, user = ana) {
 beforeAll(async () => {
   [ana, beto] = await Promise.all([createTestUser("Ana"), createTestUser("Beto")]);
   ok(await ana.client.rpc("set_opening_balance", { p_kind: "account", p_amount: 500_000 }));
-  for (const user of [ana, beto]) {
-    const rows = ok(await user.client.from("categories").select("id, name"));
-    for (const row of rows) categories.set(`${user.id}:${row.name}`, row.id);
-  }
 });
 
 /** Cada prueba arranca sin quincenas, sin gastos fijos y con 500.000 en la cuenta. */
@@ -391,7 +385,7 @@ describe("bolsillos de los gastos fijos", () => {
       origin: "manual",
       amount: 80_000,
       description: "Pago Internet",
-      category_id: categories.get(`${ana.id}:Servicios`),
+      category_id: null,
       pockets: { kind: "fixed_expense" },
     });
     expect(await pocket(id)).toBe(0);
@@ -623,9 +617,6 @@ describe("cada usuario, lo suyo", () => {
 
   it("al borrar una cuenta se van sus quincenas, apartados, bolsillos y pagos", async () => {
     const carla = await createTestUser("Carla");
-    const services = ok(
-      await carla.client.from("categories").select("id").eq("name", "Servicios").single(),
-    );
     const internet = ok(
       await carla.client
         .from("fixed_expenses")
@@ -634,7 +625,6 @@ describe("cada usuario, lo suyo", () => {
           amount: 80_000,
           due_day: 20,
           split: "first",
-          category_id: services.id,
           created_at: "2026-01-01T12:00:00Z",
         })
         .select("id"),

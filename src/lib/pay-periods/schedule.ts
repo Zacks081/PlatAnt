@@ -177,3 +177,13 @@ export function instanceFromRow(row: { pay_month: string; pay_slot: number }): P
 export function payMonthIso({ year, month }: YearMonth): string {
   return `${year}-${String(month).padStart(2, "0")}-01`;
 }
+
+/**
+ * La primera quincena, abierta desde la configuración inicial con el último pago: el pago del
+ * calendario que le corresponde y cuándo se espera el siguiente.
+ */
+export function firstPeriodParams(receivedOn: CalendarDate, payDays: readonly number[]) {
+  // Ya llegó: es el pago del calendario más cercano, aunque haya llegado unos días tarde.
+  const instance = nearestInstance(receivedOn, payDays);
+  return { instance, expectedEndOn: expectedEnd(instance, receivedOn, payDays) };
+}

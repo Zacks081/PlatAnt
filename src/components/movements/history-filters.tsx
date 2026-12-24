@@ -194,8 +194,8 @@ export function HistoryFilters(props: HistoryFiltersProps) {
         )}
         <Filter
           param="bolsillo"
-          title="Bolsillo"
-          allLabel="Todos los bolsillos"
+          title="Cuenta o bolsillo"
+          allLabel="Todas las cuentas y bolsillos"
           value={props.pocketId}
           options={props.pockets}
         />

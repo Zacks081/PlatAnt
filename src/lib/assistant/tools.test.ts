@@ -35,16 +35,16 @@ describe("simular una compra", () => {
     });
     expect(result.categoria).toMatchObject({
       nombre: "Ropa",
-      quedaDelTopeAntes: "$200.000",
-      quedaDelTopeDespues: "$50.000",
-      seSaldriaDelTopePor: null,
+      quedaDelPresupuestoAntes: "$200.000",
+      quedaDelPresupuestoDespues: "$50.000",
+      seSaldriaDelPresupuestoPor: null,
     });
     expect(period.available).toBe(384_000);
   });
 
   it("fuera del tope y de la quincena: dice por cuánto se pasaría y cuánto faltaría", () => {
     const result = simulatePurchase(period, 420_000, "Ropa", money);
-    expect(result.categoria).toMatchObject({ seSaldriaDelTopePor: "$220.000" });
+    expect(result.categoria).toMatchObject({ seSaldriaDelPresupuestoPor: "$220.000" });
     expect(result.quincena.libreDespues).toBe("$0");
     expect(result.quincena.faltariaParaCubrirLaQuincena).toBe("$36.000");
     expect(result.quincena.libreParaGastarPorDiaDespues).toBe("$0");
@@ -53,8 +53,8 @@ describe("simular una compra", () => {
   it("en una categoría ya pasada, toda la compra queda por encima del tope", () => {
     const result = simulatePurchase(period, 20_000, "Domicilios", money);
     expect(result.categoria).toMatchObject({
-      quedaDelTopeAntes: "$0",
-      seSaldriaDelTopePor: "$20.000",
+      quedaDelPresupuestoAntes: "$0",
+      seSaldriaDelPresupuestoPor: "$20.000",
     });
   });
 
@@ -89,16 +89,16 @@ describe("cierre de una quincena pasada", () => {
       {
         nombre: "Ropa",
         gastado: "$50.000",
-        tope: "$250.000",
-        margenQueQuedoDelTope: "$200.000",
-        seSalioDelTopePor: null,
+        presupuesto: "$250.000",
+        margenQueQuedoDelPresupuesto: "$200.000",
+        seSalioDelPresupuestoPor: null,
       },
       {
         nombre: "Domicilios",
         gastado: "$86.000",
-        tope: "$80.000",
-        margenQueQuedoDelTope: "$0",
-        seSalioDelTopePor: "$6.000",
+        presupuesto: "$80.000",
+        margenQueQuedoDelPresupuesto: "$0",
+        seSalioDelPresupuestoPor: "$6.000",
       },
     ]);
     expect(amountsIn(closing)).toContain("$200.000");

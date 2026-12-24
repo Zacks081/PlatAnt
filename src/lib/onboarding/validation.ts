@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { parseIsoDate } from "@/lib/dates";
 import { MAX_AMOUNT, parseMoneyInput } from "@/lib/money-input";
+import { NEW_CATEGORY } from "@/lib/onboarding/labels";
 
 /**
  * Reglas de los formularios de la configuración inicial. Se aplican en el servidor.
@@ -92,12 +93,46 @@ export const incomeSchema = z
 
 export const balancesSchema = z.object({ account: moneyOrZero, cash: moneyOrZero });
 
+/** El último pago, para abrir la primera quincena. Que no sea futuro lo revisa la acción. */
+export const firstPaySchema = z.object({
+  firstPayOn: z.string().transform((text, context) => {
+    const date = parseIsoDate(text);
+    if (!date) {
+      context.addIssue({ code: "custom", message: "Elige cuándo te llegó." });
+      return z.NEVER;
+    }
+    return date;
+  }),
+  firstPayAmount: money("Escribe de cuánto fue."),
+});
+
+/** Lo que ya estaba separado para algo: vacío es cero. */
+export const separatedSchema = moneyOrZero;
+
+/**
+ * El presupuesto de una categoría por quincena. La categoría es una que ya existe o
+ * `NEW_CATEGORY`, y entonces llega el nombre de la nueva.
+ */
+export const budgetSchema = z
+  .object({
+    amount: money("Escribe cuánto quieres gastar como máximo."),
+    categoryId: z
+      .string()
+      .refine(
+        (id) => id === NEW_CATEGORY || z.uuid().safeParse(id).success,
+        "Elige una categoría.",
+      ),
+    newName: z.string().trim().max(40, "Puede tener máximo 40 caracteres."),
+    isAnt: z.enum(["true", "false"]).transform((value) => value === "true"),
+  })
+  .refine((budget) => budget.categoryId !== NEW_CATEGORY || budget.newName !== "", {
+    path: ["newName"],
+    message: "Ponle un nombre a la categoría.",
+  });
+
 export const fixedExpenseSchema = z.object({
   amount: money("Escribe cuánto pagas."),
   name: name("Ponle un nombre al gasto."),
-  categoryId: z.uuid("Elige una categoría."),
-  /** Solo cuenta si la categoría elegida es «Otros»: crea una categoría con ese nombre. */
-  newCategory: z.string().trim().max(40, "Puede tener máximo 40 caracteres."),
   dueDay: dayOfMonth("Elige el día de pago."),
   split: z.enum(["first", "second", "half"], { error: "Elige de qué quincena sale." }),
   paidWith: z.enum(["account", "credit_card"], { error: "Elige con qué se paga." }),

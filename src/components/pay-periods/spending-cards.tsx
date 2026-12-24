@@ -39,7 +39,7 @@ export function AvailableToday({
 }) {
   const segments = [
     { label: "Libre", amount: Math.max(0, spending.available), color: "bg-libre" },
-    { label: "Apartado", amount: spending.committed, color: "bg-apartado" },
+    { label: "Separado", amount: spending.committed, color: "bg-apartado" },
     { label: "Gastado", amount: spending.spent, color: "bg-gasto" },
   ];
 

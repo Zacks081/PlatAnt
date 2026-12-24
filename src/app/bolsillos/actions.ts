@@ -61,7 +61,7 @@ export async function movePocketMoney(
       errors: {
         amount: into
           ? "No hay tanto disponible en ese origen."
-          : "No hay tanto apartado en ese origen.",
+          : "No hay tanto separado en ese origen.",
       },
       values,
     };
@@ -70,7 +70,7 @@ export async function movePocketMoney(
 
   const money = formatMoney(amount, { currency: user.currency });
   await setFlash(
-    into ? `Apartaste ${money}` : `Liberaste ${money} en ${POCKET_LABELS[source].toLowerCase()}`,
+    into ? `Separaste ${money}` : `Sacaste ${money} a ${POCKET_LABELS[source].toLowerCase()}`,
   );
   finish(fixedPocketPath(id));
 }
@@ -110,7 +110,7 @@ export async function payFromPocket(
     return {
       values: { ...values, cover: "" },
       shortfall: {
-        message: `Tienes ${money(Math.max(0, amount - missing))} apartados en ${sourceLabel}. ¿Completas los ${money(missing)} que faltan desde ahí?`,
+        message: `Tienes ${money(Math.max(0, amount - missing))} separados en ${sourceLabel}. ¿Completas los ${money(missing)} que faltan desde ahí?`,
         label: "Sí, completar el pago",
       },
     };

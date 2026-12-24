@@ -65,7 +65,7 @@ beforeAll(async () => {
   anaRows.fixed_expenses = ok(
     await ana.client
       .from("fixed_expenses")
-      .insert({ name: "Arriendo", amount: 700_000, due_day: 5, category_id: anaRows.categories })
+      .insert({ name: "Arriendo", amount: 700_000, due_day: 5 })
       .select("id")
       .single(),
   ).id;
@@ -212,7 +212,6 @@ describe("nadie crea filas a nombre de otro", () => {
       name: "Intruso",
       amount: 1,
       due_day: 1,
-      category_id: anaRows.categories,
     });
     expect(error?.code).toBe("42501");
   });
@@ -235,14 +234,14 @@ describe("nadie crea filas a nombre de otro", () => {
 });
 
 describe("una fila propia no puede apuntar a filas de otro", () => {
-  it("un gasto fijo no puede usar la categoría de otro usuario", async () => {
+  it("un gasto fijo no lleva categoría", async () => {
     const { error } = await beto.client.from("fixed_expenses").insert({
-      name: "Con categoría ajena",
+      name: "Con categoría",
       amount: 1_000,
       due_day: 1,
-      category_id: anaRows.categories,
+      category_id: await categoryId(beto, "Otros"),
     });
-    expect(error?.code).toBe("23503");
+    expect(error?.code).toBe("23514");
   });
 
   it("un movimiento no puede entrar al bolsillo de otro usuario", async () => {
@@ -421,7 +420,6 @@ describe("reglas de los datos", () => {
       name: "Prueba",
       amount: 1_000,
       due_day: 5,
-      category_id: anaRows.categories,
       ...change,
     });
     expect(error?.code).toBe("23514");
@@ -434,7 +432,6 @@ describe("reglas de los datos", () => {
         amount: 1_000,
         due_day: 31,
         split,
-        category_id: await categoryId(beto, "Otros"),
       });
       expect(error).toBeNull();
     }
@@ -466,7 +463,7 @@ describe("reglas de los datos", () => {
     ["días repetidos", { pay_frequency: "biweekly", pay_days: [15, 15] }],
     ["día 32", { pay_frequency: "monthly", pay_days: [32] }],
     ["ingreso en cero", { monthly_income: 0 }],
-    ["paso 7", { onboarding_step: 7 }],
+    ["paso 8", { onboarding_step: 8 }],
   ] as const)("el perfil rechaza %s", async (_caso, change) => {
     const { error } = await beto.client
       .from("profiles")

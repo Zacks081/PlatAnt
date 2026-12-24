@@ -77,7 +77,6 @@ async function Settings() {
           label="Ingresos y días de pago"
           value={user.payFrequency === "biweekly" ? "Quincenal" : "Mensual"}
         />
-        <StepLink step={2} label="Saldos iniciales" value="Cuenta y efectivo" />
         <StepLink step={3} label="Gastos fijos" value={count(fixedExpenses)} />
         <StepLink
           step={4}

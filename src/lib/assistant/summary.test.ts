@@ -47,16 +47,16 @@ describe("resumen para el asistente", () => {
       {
         nombre: "Domicilios",
         gastado: "$86.000",
-        tope: "$80.000",
-        quedaDelTope: "$0",
-        seSalioDelTopePor: "$6.000",
+        presupuesto: "$80.000",
+        quedaDelPresupuesto: "$0",
+        seSalioDelPresupuestoPor: "$6.000",
       },
       {
         nombre: "Mercado",
         gastado: "$120.000",
-        tope: "$300.000",
-        quedaDelTope: "$180.000",
-        seSalioDelTopePor: null,
+        presupuesto: "$300.000",
+        quedaDelPresupuesto: "$180.000",
+        seSalioDelPresupuestoPor: null,
       },
     ]);
     expect(amounts.has("$86.000")).toBe(true);
@@ -69,7 +69,7 @@ describe("resumen para el asistente", () => {
       {
         nombre: "Viaje",
         objetivo: "$1.200.000",
-        yaAhorradoYProtegido: "$300.000",
+        yaAhorrado: "$300.000",
         aporteQueFaltaEstaQuincena: "$50.000",
       },
     ]);

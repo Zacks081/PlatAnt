@@ -54,11 +54,11 @@ export function simulatePurchase(
       ? category
         ? {
             nombre: category.name,
-            tope: category.planned === null ? null : money(category.planned),
+            presupuesto: category.planned === null ? null : money(category.planned),
             gastado: money(category.spent),
-            quedaDelTopeAntes: left === null ? null : money(Math.max(0, left)),
-            quedaDelTopeDespues: left === null ? null : money(Math.max(0, left - amount)),
-            seSaldriaDelTopePor:
+            quedaDelPresupuestoAntes: left === null ? null : money(Math.max(0, left)),
+            quedaDelPresupuestoDespues: left === null ? null : money(Math.max(0, left - amount)),
+            seSaldriaDelPresupuestoPor:
               left !== null && amount > left ? money(amount - Math.max(0, left)) : null,
           }
         : { nombre: categoryName, noExiste: true }
@@ -84,7 +84,7 @@ export function closingSummary(period: ClosingNumbers, money: Money) {
     recibido: money(period.received),
     teQuedoLibre: period.available >= 0 ? money(period.available) : null,
     teFalto: period.available < 0 ? money(-period.available) : null,
-    topeDeGastosVariables: money(period.planned),
+    presupuestoDeGastosVariables: money(period.planned),
     gastadoEnVariables: money(period.spent),
     pagadoEnGastosFijos: money(period.fixedPaid),
     diferenciasDeSaldoSinRegistrar: {
@@ -96,10 +96,10 @@ export function closingSummary(period: ClosingNumbers, money: Money) {
       .map((row) => ({
         nombre: row.name,
         gastado: money(row.spent),
-        tope: row.planned === null ? null : money(row.planned),
-        margenQueQuedoDelTope:
+        presupuesto: row.planned === null ? null : money(row.planned),
+        margenQueQuedoDelPresupuesto:
           row.planned === null ? null : money(Math.max(0, row.planned - row.spent)),
-        seSalioDelTopePor:
+        seSalioDelPresupuestoPor:
           row.planned !== null && row.spent > row.planned ? money(row.spent - row.planned) : null,
       })),
   };

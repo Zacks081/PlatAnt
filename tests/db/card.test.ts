@@ -126,7 +126,6 @@ describe("gasto fijo que se paga con la tarjeta", () => {
           name: "Netflix",
           amount: 45_000,
           due_day: 1,
-          category_id: ids.entretenimiento,
           split: "half",
           card_from: cardFrom,
         })
@@ -152,25 +151,23 @@ describe("gasto fijo que se paga con la tarjeta", () => {
     expect(after.pockets).toBe(0);
   });
 
-  it("el gasto queda en su categoría, cuelga del cobro y se borra con él", async () => {
+  it("el gasto no tiene categoría, cuelga del cobro y se borra con él", async () => {
     await createFixed(lastMonth());
     ok(await ana.client.rpc("charge_card_fixed_expenses"));
 
-    const payments = ok(
-      await ana.client
+    const paymentsQuery = () =>
+      ana.client
         .from("movements")
         .select("id, category_id, parent_id")
         .eq("kind", "expense")
-        .eq("category_id", ids.entretenimiento),
-    );
+        .not("fixed_due_on", "is", null);
+    const payments = ok(await paymentsQuery());
     expect(payments).toHaveLength(2);
     expect(payments.every((payment) => payment.parent_id !== null)).toBe(true);
+    expect(payments.every((payment) => payment.category_id === null)).toBe(true);
 
     ok(await ana.client.from("movements").delete().eq("id", payments[0].parent_id!).select("id"));
-    const left = ok(
-      await ana.client.from("movements").select("id").eq("category_id", ids.entretenimiento),
-    );
-    expect(left).toHaveLength(1);
+    expect(ok(await paymentsQuery())).toHaveLength(1);
   });
 
   it("no cobra lo que se paga desde el bolsillo ni lo de antes de pasarlo a la tarjeta", async () => {

@@ -190,8 +190,8 @@ export function CategoryBars({
           const notes = [
             row.planned != null &&
               (row.remainder != null && row.remainder < 0
-                ? `tope ${money(row.planned)} · te pasaste por ${money(-row.remainder)}`
-                : `tope ${money(row.planned)} · te quedan ${money(row.remainder ?? 0)}`),
+                ? `presupuesto ${money(row.planned)} · te pasaste por ${money(-row.remainder)}`
+                : `presupuesto ${money(row.planned)} · te quedan ${money(row.remainder ?? 0)}`),
             row.card > 0 && `${money(row.card)} con tarjeta`,
           ].filter(Boolean);
           return (
