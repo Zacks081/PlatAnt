@@ -12,10 +12,12 @@ export type DebtData = Debt & {
   paymentType: "single" | "monthly";
   /** Ya se terminó de pagar (saldo en cero). */
   closed: boolean;
+  /** Lo que tenía separado para la cuota al configurar la app; null si no lo dijo. */
+  openingSeparated: number | null;
 };
 
 const DEBT_FIELDS =
-  "id, name, original_amount, installment_amount, payment_day, installments_remaining, payment_type, due_date, split, monthly_rate, created_at, closed_at, pockets!pockets_debt_fkey(id)";
+  "id, name, original_amount, installment_amount, payment_day, installments_remaining, payment_type, due_date, split, monthly_rate, created_at, closed_at, opening_separated, pockets!pockets_debt_fkey(id)";
 
 /**
  * Las deudas con sus pagos y lo que se debe hoy en cada una, de la más antigua a la más nueva.
@@ -66,6 +68,7 @@ export async function getDebtsData(db: Db, timeZone: string, id?: string): Promi
         })),
       balance: -Number(balance),
       closed: debt.closed_at !== null,
+      openingSeparated: debt.opening_separated,
     };
   });
 }

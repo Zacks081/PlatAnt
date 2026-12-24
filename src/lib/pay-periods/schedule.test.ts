@@ -6,6 +6,7 @@ import { colombianHolidays, easterSunday, previousBusinessDay } from "./holidays
 import {
   estimatedPayDate,
   expectedEnd,
+  firstPeriodParams,
   instanceKey,
   matchPay,
   nextInstance,
@@ -183,5 +184,20 @@ describe("cuándo se espera el próximo pago", () => {
     expect(formatIsoDate(upcomingPay(date("2026-11-18"), QUINCENAL))).toBe("2026-11-30");
     expect(formatIsoDate(upcomingPay(date("2026-11-13"), QUINCENAL))).toBe("2026-11-13");
     expect(formatIsoDate(upcomingPay(date("2026-11-14"), QUINCENAL))).toBe("2026-11-30");
+  });
+});
+
+describe("la primera quincena, desde la configuración", () => {
+  it("el último pago es el del calendario más cercano, aunque llegara tarde", () => {
+    const params = firstPeriodParams(date("2026-12-16"), QUINCENAL);
+    expect(params.instance).toEqual({ year: 2026, month: 12, slot: 1 });
+    expect(formatIsoDate(params.expectedEndOn)).toBe("2026-12-30");
+  });
+
+  it("si llegó antes por fin de semana, sigue siendo ese pago", () => {
+    // El 30 de enero de 2027 es sábado: se paga el viernes 29.
+    const params = firstPeriodParams(date("2027-01-29"), QUINCENAL);
+    expect(params.instance).toEqual({ year: 2027, month: 1, slot: 2 });
+    expect(formatIsoDate(params.expectedEndOn)).toBe("2027-02-15");
   });
 });

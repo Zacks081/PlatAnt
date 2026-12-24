@@ -127,6 +127,15 @@ async function Home() {
             Seguro falta registrar algo; tócalo para cuadrarlo.
           </p>
         )}
+        {/* Antes del primer pago, o desde PAY_WINDOW_DAYS antes del siguiente. */}
+        {(!pay.period || pay.next.open) && (
+          <Link
+            href={`/me-pagaron?volver=${encodeURIComponent("/")}`}
+            className={buttonVariants({ className: "w-full" })}
+          >
+            Registrar pago de salario
+          </Link>
+        )}
       </section>
 
       {spending && (
@@ -151,24 +160,6 @@ async function Home() {
         <Suspense fallback={null}>
           <AntNotice startsOn={pay.period.started_on} />
         </Suspense>
-      )}
-
-      {/* Antes del primer pago, o desde PAY_WINDOW_DAYS antes del siguiente. */}
-      {(!pay.period || pay.next.open) && (
-        <section className="flex flex-col gap-3 rounded-[28px] bg-card p-5">
-          <h2 className="font-display text-lg font-semibold">¿Ya te pagaron?</h2>
-          <p className="-mt-1.5 text-muted-foreground">
-            {pay.period
-              ? "Cuando te llegue, regístralo."
-              : `Regístralo para empezar a apartar. Lo esperamos ${nextOn}${pay.next.days > 0 ? `, ${inDaysLabel(pay.next.days)}` : ""}.`}
-          </p>
-          <Link
-            href={`/me-pagaron?volver=${encodeURIComponent("/")}`}
-            className={buttonVariants({ className: "w-full" })}
-          >
-            Me pagaron
-          </Link>
-        </section>
       )}
 
       {spending && (
@@ -287,7 +278,7 @@ function Upcoming({
                     item.ready ? "bg-apartado" : "bg-muted-foreground",
                   )}
                 />
-                {item.ready ? "ya apartado" : `faltan ${money(item.missing)}`}
+                {item.ready ? "ya separado" : `faltan ${money(item.missing)}`}
               </span>
             </div>
             <span className="shrink-0 font-semibold tabular-nums">{money(item.total)}</span>

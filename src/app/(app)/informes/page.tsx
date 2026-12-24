@@ -88,7 +88,7 @@ async function PeriodView({ db, user, periodId, money }: ViewProps & { periodId?
           href={`/me-pagaron?volver=${encodeURIComponent(REPORTS_PATH)}`}
           className={buttonVariants()}
         >
-          Me pagaron
+          Registrar pago de salario
         </Link>
       </section>
     );

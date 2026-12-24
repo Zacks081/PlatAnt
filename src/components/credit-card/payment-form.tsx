@@ -66,7 +66,7 @@ export function CardPaymentForm({
         : amount !== null && amount < month
           ? `Pagas menos de la cuota del mes: los ${money(month - amount)} que faltan siguen pendientes.`
           : setAside
-            ? "La cuota de este mes ya estaba apartada, así que tu libre para gastar no cambia. Si pagas más, lo que sobra es abono y baja la deuda."
+            ? "La cuota de este mes ya estaba separada, así que tu libre para gastar no cambia. Si pagas más, lo que sobra es abono y baja la deuda."
             : "No es un gasto nuevo. De la deuda baja el capital; si hay intereses, los anota la app. Si pagas más, lo que sobra es abono.";
 
   return (

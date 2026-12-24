@@ -4,13 +4,10 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Banknote,
-  Bot,
-  ChartPie,
   CreditCard,
   House,
   Landmark,
   Plus,
-  Target,
   Wallet,
   X,
 } from "lucide-react";
@@ -18,7 +15,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { ASSISTANT_PATH } from "@/lib/assistant/paths";
 import { DEBTS_PATH } from "@/lib/credit-card/paths";
 import { GOALS_PATH } from "@/lib/goals/paths";
 import { QUINCENA_PATH } from "@/lib/pay-periods/summary";
@@ -27,17 +23,49 @@ import { cn } from "@/lib/utils";
 
 const focusRing = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
+type IconProps = { className?: string; strokeWidth?: number; "aria-hidden"?: "true" };
+
+/** Íconos de Informes y Metas tal como están en los mockups: tres barras y una bandera. */
+function ReportsIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="M5 20V10M12 20V4M19 20v-7" />
+    </svg>
+  );
+}
+
+function GoalsIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="M6 21V4M6 5h11l-2.5 4 2.5 4H6" />
+    </svg>
+  );
+}
+
 /** Las secciones en su orden. Las que no tienen `href` todavía no existen: se ven pero no llevan a nada. */
 const SECTIONS = [
   { label: "Inicio", icon: House, href: "/" },
   { label: "Bolsillos", icon: Wallet, href: QUINCENA_PATH },
-  { label: "Informes", icon: ChartPie, href: REPORTS_PATH },
-  { label: "Metas", icon: Target, href: GOALS_PATH },
+  { label: "Informes", icon: ReportsIcon, href: REPORTS_PATH },
+  { label: "Metas", icon: GoalsIcon, href: GOALS_PATH },
   { label: "Deudas", icon: CreditCard, href: DEBTS_PATH },
-  { label: "Asistente", icon: Bot, href: ASSISTANT_PATH },
 ];
 
-/** Cada sección ocupa lo que mide su nombre, para que las seis quepan en un celular angosto. */
+/** Cada sección ocupa lo que mide su nombre, para que todas quepan en un celular angosto. */
 const sectionStyle =
   "flex h-12 flex-auto flex-col items-center justify-center gap-[3px] rounded-full text-[10px] font-semibold";
 

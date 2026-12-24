@@ -13,7 +13,7 @@ import {
   type CalendarDate,
 } from "@/lib/dates";
 import { formatMoneyInput, parseMoneyInput } from "@/lib/money-input";
-import { formatLongDate } from "@/lib/onboarding/labels";
+import { formatLongDate, weekdayDate } from "@/lib/onboarding/labels";
 import { cn } from "@/lib/utils";
 
 /**
@@ -146,28 +146,47 @@ type MoneyRowProps = {
   error?: string;
   /** Avisa el monto cada vez que cambia, para cálculos en vivo. */
   onValueChange?: (amount: number | null) => void;
+  /** Color de la cifra si significa algo: ámbar lo separado, verde lo ahorrado. */
+  tone?: "apartado" | "libre";
+  /** Texto cuando está vacío, en vez de «$ 0» (por ejemplo, «Opcional»). */
+  placeholder?: string;
 };
 
 /** Fila para un valor en pesos. */
-export function MoneyRow({ name, label, defaultValue, error, onValueChange }: MoneyRowProps) {
+export function MoneyRow({
+  name,
+  label,
+  defaultValue,
+  error,
+  onValueChange,
+  tone,
+  placeholder,
+}: MoneyRowProps) {
   const id = useId();
   const money = useMoneyText(defaultValue, onValueChange);
+  const color = tone && TONE_TEXT[tone];
   return (
     <Row label={label} htmlFor={id} errorId={`${id}-error`} error={error}>
       {/* El signo va pegado a la cifra: el campo solo ocupa lo que mide el texto. */}
       <label
         htmlFor={id}
-        className="flex min-w-0 flex-1 cursor-text items-center justify-end gap-1 font-semibold"
+        className={cn(
+          "flex min-w-0 flex-1 cursor-text items-center justify-end gap-1 font-semibold",
+          color,
+        )}
       >
-        <span aria-hidden="true" className="text-muted-foreground">
-          $
-        </span>
+        {(money.text !== "" || !placeholder) && (
+          <span aria-hidden="true" className={color ?? "text-muted-foreground"}>
+            $
+          </span>
+        )}
         <AutoSizeInput
           id={id}
           name={name}
           value={money.text}
           onChange={money.onChange}
           error={error}
+          placeholder={placeholder}
           className="h-11 tabular-nums placeholder:font-normal placeholder:text-muted-foreground"
         />
       </label>
@@ -183,6 +202,7 @@ type AutoSizeInputProps = {
   error?: string;
   className?: string;
   autoFocus?: boolean;
+  placeholder?: string;
 };
 
 /**
@@ -207,6 +227,7 @@ function AutoSizeInput({
   error,
   className,
   autoFocus,
+  placeholder = "0",
 }: AutoSizeInputProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   // Cuántos dígitos deben quedar a la izquierda del cursor después de volver a poner los puntos.
@@ -261,7 +282,7 @@ function AutoSizeInput({
         aria-hidden="true"
         className={cn("invisible col-start-1 row-start-1 px-[0.06em] whitespace-pre", className)}
       >
-        {value || "0"}
+        {value || placeholder}
       </span>
       <input
         id={id}
@@ -269,7 +290,7 @@ function AutoSizeInput({
         type="text"
         inputMode="numeric"
         autoComplete="off"
-        placeholder="0"
+        placeholder={placeholder}
         size={1}
         autoFocus={autoFocus}
         ref={inputRef}
@@ -395,6 +416,8 @@ type SelectRowProps = {
   onValueChange?: (value: string) => void;
   /** Lista (por defecto) o cuadrícula, que sirve para los días del mes. */
   layout?: "list" | "grid";
+  /** Una opción aparte al final de la lista, en verde y con «+», como «Nueva categoría». */
+  action?: Option;
 };
 
 /** Fila con una lista desplegable propia: abre una hoja desde abajo con las opciones. */
@@ -407,11 +430,13 @@ export function SelectRow({
   error,
   onValueChange,
   layout = "list",
+  action,
 }: SelectRowProps) {
   const id = useId();
   const [value, setValue] = useState(defaultValue ?? "");
   const [open, setOpen] = useState(false);
-  const selected = options.find((option) => option.value === value);
+  const isAction = action !== undefined && action.value === value;
+  const selected = isAction ? action : options.find((option) => option.value === value);
 
   const choose = (next: string) => {
     setValue(next);
@@ -431,7 +456,13 @@ export function SelectRow({
         onClick={() => setOpen(true)}
         className={triggerClass}
       >
-        <span className={cn("truncate", !selected && "font-normal text-muted-foreground")}>
+        <span
+          className={cn(
+            "truncate",
+            !selected && "font-normal text-muted-foreground",
+            isAction && "text-libre",
+          )}
+        >
           {selected?.label ?? placeholder}
         </span>
         <ChevronDown aria-hidden="true" className="size-[18px] shrink-0 text-muted-foreground" />
@@ -477,6 +508,22 @@ export function SelectRow({
               </button>
             );
           })}
+          {action && (
+            <button
+              type="button"
+              role="option"
+              aria-selected={isAction}
+              data-option-value={action.value}
+              onClick={() => choose(action.value)}
+              className={cn(
+                "mt-1 flex min-h-12 items-center gap-2 border-t border-border px-3 text-left font-semibold text-libre",
+                focusRing,
+              )}
+            >
+              <Plus aria-hidden="true" className="size-[18px] shrink-0" />
+              {action.label}
+            </button>
+          )}
         </div>
       </Sheet>
     </Row>
@@ -558,6 +605,8 @@ type DateRowProps = {
   max: CalendarDate;
   error?: string;
   onValueChange?: (value: string) => void;
+  /** Muestra «Lunes 15 dic» en vez de «15 de diciembre de 2026». */
+  short?: boolean;
 };
 
 /** Fila para elegir una fecha en tres toques: año, mes y día. */
@@ -569,6 +618,7 @@ export function DateRow({
   max,
   error,
   onValueChange,
+  short,
 }: DateRowProps) {
   const id = useId();
   const [value, setValue] = useState(defaultValue ?? "");
@@ -608,7 +658,7 @@ export function DateRow({
         className={triggerClass}
       >
         <span className={cn("truncate", !selected && "font-normal text-muted-foreground")}>
-          {selected ? formatLongDate(selected) : "Elegir"}
+          {selected ? (short ? weekdayDate(selected) : formatLongDate(selected)) : "Elegir"}
         </span>
         <ChevronDown aria-hidden="true" className="size-[18px] shrink-0 text-muted-foreground" />
       </button>

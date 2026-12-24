@@ -103,9 +103,9 @@ export function computeAlerts(input: AlertsInput): Alert[] {
     }
     if (days > settings.daysBefore) continue;
     const covered = {
-      full: ". Ya tienes la plata apartada.",
-      partial: ". Tienes solo una parte apartada.",
-      none: ". Todavía no tienes nada apartado.",
+      full: ". Ya tienes la plata separada.",
+      partial: ". Tienes solo una parte separada.",
+      none: ". Todavía no tienes nada separado.",
     }[payment.coverage];
     upcoming.push({
       dueOn: payment.dueOn,
@@ -157,8 +157,16 @@ export function computeAlerts(input: AlertsInput): Alert[] {
             kind: over ? "over" : "near",
             tone: over ? "bad" : "warn",
             text: over
-              ? { before: "Te pasaste del tope de ", name: row.name, after: " esta quincena." }
-              : { before: `Vas en el ${percent} % del tope de `, name: row.name, after: "." },
+              ? {
+                  before: "Te pasaste del presupuesto de ",
+                  name: row.name,
+                  after: " esta quincena.",
+                }
+              : {
+                  before: `Vas en el ${percent} % del presupuesto de `,
+                  name: row.name,
+                  after: ".",
+                },
             when: "Esta quincena",
             href: input.budgetsHref,
             notifyKey: `${over ? "over" : "near"}:${input.periodId}:${row.key}`,
@@ -203,8 +211,8 @@ export function notificationText(alerts: readonly Alert[]): string {
     payment: "Tienes un pago en los próximos días.",
     "payment-today": "Hoy tienes un pago.",
     payday: "¿Ya te pagaron? Regístralo en la app.",
-    over: "Te pasaste de un tope de la quincena.",
-    near: "Vas cerca de un tope de la quincena.",
+    over: "Te pasaste de un presupuesto de la quincena.",
+    near: "Vas cerca de un presupuesto de la quincena.",
     cash: "Es domingo: cuadra tu efectivo.",
   }[alerts[0].kind];
 }

@@ -35,7 +35,7 @@ async function getSetAsides(db: Db, periodId: string, today: string) {
   const { data, error } = await db
     .from("set_asides")
     .select(
-      "id, pay_period_id, fixed_expense_id, amount, prior_amount, due_on, paid_movement_id, paid:movements!set_asides_user_id_paid_movement_id_fkey(amount, occurred_on), fixed_expenses(name, amount, categories(icon))",
+      "id, pay_period_id, fixed_expense_id, amount, prior_amount, due_on, paid_movement_id, paid:movements!set_asides_user_id_paid_movement_id_fkey(amount, occurred_on), fixed_expenses(name, amount)",
     )
     .or(`pay_period_id.eq.${periodId},and(paid_movement_id.is.null,due_on.lt.${today})`)
     .order("due_on")
@@ -97,7 +97,8 @@ function fixedExpenseItems(
     return {
       fixedExpenseId,
       name: row.fixed_expenses?.name ?? pocket?.fixed.name ?? "Gasto fijo",
-      icon: row.fixed_expenses?.categories?.icon ?? null,
+      // Los gastos fijos no tienen categoría: todos llevan el ícono de bolsillo.
+      icon: "bolsillo",
       dueOn: row.due_on,
       total,
       balance,

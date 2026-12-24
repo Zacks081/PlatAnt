@@ -12,8 +12,6 @@ import {
   planSchema,
 } from "./validation";
 
-const CATEGORY = "5b0f0e0a-3c1d-4f5e-9a7b-2c1d3e4f5a6b";
-
 function errorsOf(schema: { safeParse: (input: unknown) => unknown }, input: unknown) {
   const parsed = schema.safeParse(input) as { success: boolean; error?: never };
   return parsed.success ? {} : firstFieldErrors(parsed.error!);
@@ -89,8 +87,6 @@ describe("gasto fijo", () => {
   const valid = {
     amount: "700.000",
     name: "  Arriendo ",
-    categoryId: CATEGORY,
-    newCategory: "",
     dueDay: "5",
     split: "first",
     paidWith: "account",
@@ -100,40 +96,21 @@ describe("gasto fijo", () => {
     expect(fixedExpenseSchema.parse(valid)).toEqual({
       amount: 700_000,
       name: "Arriendo",
-      categoryId: CATEGORY,
-      newCategory: "",
       dueDay: 5,
       split: "first",
       paidWith: "account",
     });
   });
 
-  it("exige valor, nombre, categoría, día y quincena", () => {
+  it("exige valor, nombre, día y quincena", () => {
     const errors = errorsOf(fixedExpenseSchema, {
       amount: "",
       name: " ",
-      categoryId: "",
-      newCategory: "",
       dueDay: "",
       split: "",
       paidWith: "account",
     });
-    expect(Object.keys(errors).sort()).toEqual(["amount", "categoryId", "dueDay", "name", "split"]);
-  });
-
-  it("rechaza una categoría que no es un identificador", () => {
-    expect(errorsOf(fixedExpenseSchema, { ...valid, categoryId: "Vivienda" }).categoryId).toBe(
-      "Elige una categoría.",
-    );
-  });
-
-  it("limpia el nombre de la categoría nueva y le pone tope", () => {
-    expect(fixedExpenseSchema.parse({ ...valid, newCategory: "  Mascotas " }).newCategory).toBe(
-      "Mascotas",
-    );
-    expect(
-      errorsOf(fixedExpenseSchema, { ...valid, newCategory: "x".repeat(41) }).newCategory,
-    ).toMatch(/máximo 40/);
+    expect(Object.keys(errors).sort()).toEqual(["amount", "dueDay", "name", "split"]);
   });
 });
 

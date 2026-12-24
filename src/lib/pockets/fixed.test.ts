@@ -43,7 +43,7 @@ describe("bolsillo de un gasto fijo", () => {
   });
 
   it("las acciones por su nombre en la dirección", () => {
-    expect(pocketActionFromSlug("apartar")).toBe("in");
+    expect(pocketActionFromSlug("separar")).toBe("in");
     expect(pocketActionFromSlug("sacar")).toBe("out");
     expect(pocketActionFromSlug("pagar")).toBe("pay");
     expect(pocketActionFromSlug("toString")).toBeNull();
@@ -82,16 +82,16 @@ describe("movimientos dentro del bolsillo", () => {
         { ...base, kind: "transfer", origin: "set_aside", to_pocket_id: pocketId },
         pocketId,
       ),
-    ).toEqual({ title: "Apartado de la quincena", incoming: true });
+    ).toEqual({ title: "Separado de la quincena", incoming: true });
     expect(
       pocketMovementLabel({ ...base, kind: "income", origin: "opening_balance" }, pocketId),
-    ).toEqual({ title: "Ya lo tenías apartado", incoming: true });
+    ).toEqual({ title: "Ya lo tenías separado", incoming: true });
     expect(
       pocketMovementLabel(
         { ...base, kind: "transfer", origin: "manual", to_pocket_id: pocketId },
         pocketId,
       ),
-    ).toEqual({ title: "Apartaste de la cuenta", incoming: true });
+    ).toEqual({ title: "Separaste de la cuenta", incoming: true });
     expect(
       pocketMovementLabel(
         { ...base, kind: "transfer", origin: "manual", to_pocket_id: "cuenta" },

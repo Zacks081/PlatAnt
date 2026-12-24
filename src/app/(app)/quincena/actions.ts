@@ -132,7 +132,7 @@ export async function registerPay(
     return {
       values: { ...values, prior: "" },
       prior: {
-        message: `De tus gastos fijos que vencen antes del próximo pago, ${money(Number(error.details))} les tocaban a ${earlier} de antes de usar la app. ¿Ya tienes esa plata apartada?`,
+        message: `De tus gastos fijos que vencen antes del próximo pago, ${money(Number(error.details))} les tocaban a ${earlier} de antes de usar la app. ¿Ya tienes esa plata separada?`,
       },
     };
   }
@@ -186,7 +186,7 @@ export async function updatePay(
   if (error?.code === "PA409") return { message: "Solo puedes corregir tu último pago.", values };
   if (error?.code === "PA423") {
     return {
-      message: "Primero revierte los movimientos que usaron los apartados de ese pago.",
+      message: "Primero revierte los movimientos que usaron la plata que separó ese pago.",
       values,
     };
   }
@@ -210,7 +210,7 @@ export async function deletePay(periodId: string, back: string): Promise<void> {
   const { error } = await db.rpc("delete_pay_period", { p_id: idSchema.parse(periodId) });
   if (error?.code === "PA423") {
     await setFlash(
-      "Primero revierte los pagos o retiros que usaron los apartados de esa quincena.",
+      "Primero revierte los pagos o retiros que usaron la plata que separó esa quincena.",
     );
     finish(safeReturnPath(back));
   }
@@ -225,10 +225,10 @@ const budgetSchema = z.object({
     .transform(parseMoneyInput)
     .pipe(
       z
-        .number({ error: "Escribe un tope." })
+        .number({ error: "Escribe un presupuesto." })
         .int()
         .min(0)
-        .max(MAX_AMOUNT, "El tope es demasiado grande."),
+        .max(MAX_AMOUNT, "El presupuesto es demasiado grande."),
     ),
 });
 
@@ -242,7 +242,7 @@ export async function saveBudget(
   const parsed = budgetSchema.safeParse(values);
   if (!parsed.success) return { errors: firstFieldErrors(parsed.error), values };
   if ((await getCurrentPeriod(db))?.id !== periodId) {
-    return { message: "Cambió la quincena. Vuelve a abrirla para guardar el tope.", values };
+    return { message: "Cambió la quincena. Vuelve a abrirla para guardar el presupuesto.", values };
   }
   const { error } = await db.rpc("save_period_budget", {
     p_period: periodId,
@@ -250,8 +250,8 @@ export async function saveBudget(
     p_amount: parsed.data.amount,
   });
   if (error?.code === "PGRST202")
-    return { message: "Actualiza la base para habilitar los topes.", values };
+    return { message: "Actualiza la base para habilitar los presupuestos.", values };
   if (error) return { message: SAVE_ERROR, values };
-  await setFlash(parsed.data.amount ? "Tope guardado" : "Quitaste el tope");
+  await setFlash(parsed.data.amount ? "Presupuesto guardado" : "Quitaste el presupuesto");
   finish(`${QUINCENA_PATH}#presupuestos`);
 }

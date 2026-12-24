@@ -12,7 +12,7 @@ export function fixedPocketPath(fixedExpenseId: string): string {
 }
 
 /** Qué se hace desde un bolsillo y cómo se llama en la dirección: /bolsillos/<id>/pagar. */
-export const POCKET_ACTIONS = { apartar: "in", sacar: "out", pagar: "pay" } as const;
+export const POCKET_ACTIONS = { separar: "in", sacar: "out", pagar: "pay" } as const;
 export type PocketAction = (typeof POCKET_ACTIONS)[keyof typeof POCKET_ACTIONS];
 
 export function pocketActionFromSlug(slug: string): PocketAction | null {
@@ -113,9 +113,9 @@ export function pocketMovementLabel(
   pocketId: string,
 ): { title: string; incoming: boolean } {
   const incoming = movement.to_pocket_id === pocketId || movement.kind === "income";
-  if (movement.origin === "opening_balance") return { title: "Ya lo tenías apartado", incoming };
-  if (movement.origin === "set_aside") return { title: "Apartado de la quincena", incoming };
+  if (movement.origin === "opening_balance") return { title: "Ya lo tenías separado", incoming };
+  if (movement.origin === "set_aside") return { title: "Separado de la quincena", incoming };
   if (movement.kind === "expense") return { title: movement.description ?? "Pago", incoming };
   if (movement.description) return { title: movement.description, incoming };
-  return { title: incoming ? "Apartaste de la cuenta" : "Sacaste a la cuenta", incoming };
+  return { title: incoming ? "Separaste de la cuenta" : "Sacaste a la cuenta", incoming };
 }

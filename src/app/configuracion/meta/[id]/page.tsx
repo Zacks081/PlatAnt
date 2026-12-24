@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { GoalForm } from "@/components/onboarding/forms";
 import { DeleteButton, ItemHeader, Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { todayInTimeZone } from "@/lib/dates";
-import { getGoals, openStep } from "@/lib/onboarding/data";
+import { getGoals, getSeparated, openStep } from "@/lib/onboarding/data";
 import { stepPath } from "@/lib/onboarding/steps";
 
 import { deleteGoal, saveGoal } from "../../actions";
@@ -25,7 +25,7 @@ export default function GoalPage({ params }: Props) {
 async function Goal({ params }: Props) {
   const { id } = await params;
   const { user, db } = await openStep(6);
-  const goals = await getGoals(db);
+  const [goals, separated] = await Promise.all([getGoals(db), getSeparated(db)]);
 
   const isNew = id === "nueva";
   const goal = goals.find((candidate) => candidate.id === id);
@@ -51,6 +51,9 @@ async function Goal({ params }: Props) {
             contribution: goal.contribution,
             split: goal.split,
           }
+        }
+        separated={
+          user.onboardingCompleted ? undefined : (separated.goals.get(goal?.id ?? "") ?? null)
         }
       />
     </Screen>

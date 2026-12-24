@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { daysBetween, parseIsoDate } from "@/lib/dates";
+import { compareDates, daysBetween, parseIsoDate, type CalendarDate } from "@/lib/dates";
 
 const integer = z.number().int();
 const date = z.iso.date();
@@ -82,4 +82,19 @@ export type PeriodSpending = ReturnType<typeof periodSpending>;
 
 export function periodClosingPath(periodId: string) {
   return `/quincena/cierre/${periodId}`;
+}
+
+/**
+ * En la primera quincena, lo separado para la tarjeta o una deuda es lo que la persona dijo
+ * tener al configurar la app, menos lo que ya pagó en esa quincena.
+ */
+export function firstPeriodReserve(
+  separated: number,
+  payments: readonly { amount: number; paidOn: CalendarDate }[],
+  startsOn: CalendarDate,
+): number {
+  const paid = payments
+    .filter((payment) => compareDates(payment.paidOn, startsOn) >= 0)
+    .reduce((total, payment) => total + payment.amount, 0);
+  return Math.max(0, separated - paid);
 }

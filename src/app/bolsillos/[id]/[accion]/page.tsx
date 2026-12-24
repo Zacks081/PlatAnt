@@ -107,7 +107,7 @@ async function PocketAction({ params }: Props) {
   const missing = pocketProgress(pocket.balance, pocket.fixed.amount).missing;
   return (
     <Screen>
-      <ItemHeader backHref={back} title={into ? "Apartar" : "Sacar"} />
+      <ItemHeader backHref={back} title={into ? "Separar" : "Sacar"} />
       <PocketMoveForm
         {...common}
         action={movePocketMoney.bind(null, id, into)}

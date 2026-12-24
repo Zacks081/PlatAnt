@@ -112,9 +112,9 @@ export function buildSummary(input: SummaryInput) {
       libreDeLaQuincena: money(Math.max(0, period.available)),
       faltaParaCubrirLaQuincena: period.available < 0 ? money(-period.available) : null,
       libreParaGastarHoy: period.daily === null ? null : money(period.daily),
-      apartado: {
+      separado: {
         enBolsillosDeGastosFijos: money(period.protected),
-        faltaPorApartarParaGastosFijos: money(period.missing),
+        faltaPorSepararParaGastosFijos: money(period.missing),
         paraLaTarjeta: money(period.card),
         paraDeudas: money(period.debts),
         paraMetas: money(period.goals),
@@ -128,16 +128,17 @@ export function buildSummary(input: SummaryInput) {
         .map((row) => ({
           nombre: row.name,
           gastado: money(row.spent),
-          tope: row.planned === null ? null : money(row.planned),
-          quedaDelTope: row.planned === null ? null : money(Math.max(0, row.planned - row.spent)),
-          seSalioDelTopePor:
+          presupuesto: row.planned === null ? null : money(row.planned),
+          quedaDelPresupuesto:
+            row.planned === null ? null : money(Math.max(0, row.planned - row.spent)),
+          seSalioDelPresupuestoPor:
             row.planned !== null && row.spent > row.planned ? money(row.spent - row.planned) : null,
         })),
     },
     metas: input.goals.map((goal) => ({
       nombre: goal.name,
       objetivo: money(goal.target),
-      yaAhorradoYProtegido: money(goal.saved),
+      yaAhorrado: money(goal.saved),
       aporteQueFaltaEstaQuincena: money(goal.reserve),
     })),
     gastosHormigaDeLaQuincena:

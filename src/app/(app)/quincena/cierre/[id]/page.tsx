@@ -52,14 +52,14 @@ async function Closing({ params }: Props) {
         <dl className="mt-3 grid gap-2 border-t border-border pt-3 text-sm tabular-nums">
           {[
             ["Recibiste", spending.received],
-            ["Tope de gastos variables", spending.planned],
+            ["Presupuesto de gastos variables", spending.planned],
             ["Gastaste en variables", spending.spent],
             ["Pagaste en gastos fijos", spending.fixedPaid],
-            ["Saldo protegido", spending.protected],
-            ["Compromisos por cubrir", spending.missing],
-            ["Apartado para la tarjeta", spending.card],
-            ["Apartado para deudas", spending.debts],
-            ["Apartado para metas", spending.goals],
+            ["En bolsillos", spending.protected],
+            ["Faltó por separar", spending.missing],
+            ["Separado para la tarjeta", spending.card],
+            ["Separado para deudas", spending.debts],
+            ["Separado para metas", spending.goals],
             ["Sin registrar", spending.reconciled],
           ].map(([label, value]) => (
             <div key={label} className="flex justify-between gap-2">
@@ -75,7 +75,7 @@ async function Closing({ params }: Props) {
           <BudgetLines rows={spending.categories} money={money} />
         ) : (
           <p className="mt-2 text-sm text-muted-foreground">
-            Esta quincena no tuvo gastos variables ni topes.
+            Esta quincena no tuvo gastos variables ni presupuestos.
           </p>
         )}
       </section>

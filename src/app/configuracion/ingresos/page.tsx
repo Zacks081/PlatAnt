@@ -3,7 +3,8 @@ import { Suspense } from "react";
 
 import { IncomeForm } from "@/components/onboarding/forms";
 import { Screen, ScreenFallback, ScreenTitle, StepHeader } from "@/components/onboarding/screen";
-import { openStep } from "@/lib/onboarding/data";
+import { formatIsoDate, todayInTimeZone } from "@/lib/dates";
+import { getFirstPay, openStep } from "@/lib/onboarding/data";
 import { submitLabel } from "@/lib/onboarding/steps";
 
 import { saveIncome } from "../actions";
@@ -19,14 +20,16 @@ export default function IncomePage() {
 }
 
 async function Income() {
-  const { user } = await openStep(1);
+  const { user, db } = await openStep(1);
+  // El último pago solo se pregunta en la configuración inicial.
+  const firstPay = user.onboardingCompleted ? null : await getFirstPay(db, user);
 
   return (
     <Screen>
       <StepHeader step={1} user={user} />
       <ScreenTitle
-        title="¿Cuánto te entra al mes?"
-        description="Un promedio está bien. Lo puedes cambiar después."
+        title="¿Cuánto te entra?"
+        description="Un promedio al mes está bien. Lo puedes cambiar después."
       />
       <IncomeForm
         key={`${user.monthlyIncome}-${user.payFrequency}-${user.payDays.join("-")}`}
@@ -37,6 +40,15 @@ async function Income() {
           payFrequency: user.payFrequency,
           payDays: user.payDays,
         }}
+        firstPay={
+          user.onboardingCompleted
+            ? undefined
+            : {
+                on: firstPay ? formatIsoDate(firstPay.on) : "",
+                amount: firstPay?.amount ?? null,
+                today: todayInTimeZone(user.timeZone),
+              }
+        }
       />
     </Screen>
   );

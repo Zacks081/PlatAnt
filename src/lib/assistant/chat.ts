@@ -84,7 +84,7 @@ export async function askAssistant(
     {
       name: "simular_compra",
       description:
-        "Calcula qué pasaría con lo libre de la quincena, lo libre por día y el tope de una categoría si hoy hiciera una compra pagada desde la cuenta o en efectivo. No registra nada.",
+        "Calcula qué pasaría con lo libre de la quincena, lo libre por día y el presupuesto de una categoría si hoy hiciera una compra pagada desde la cuenta o en efectivo. No registra nada.",
       parameters: {
         type: "object",
         properties: {
@@ -113,7 +113,7 @@ export async function askAssistant(
     {
       name: "consultar_quincena_anterior",
       description:
-        "Devuelve el cierre de una quincena pasada: lo recibido, lo que quedó libre o faltó, el gasto frente al tope de cada categoría, cómo terminaron la cuenta, el efectivo, los bolsillos y las metas, y sus gastos hormiga.",
+        "Devuelve el cierre de una quincena pasada: lo recibido, lo que quedó libre o faltó, el gasto frente al presupuesto de cada categoría, cómo terminaron la cuenta, el efectivo, los bolsillos y las metas, y sus gastos hormiga.",
       parameters: {
         type: "object",
         properties: {

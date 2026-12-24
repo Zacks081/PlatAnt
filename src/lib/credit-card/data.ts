@@ -12,6 +12,8 @@ export type CardData = Card & {
   pocketId: string;
   rateIsEstimated: boolean;
   split: ExpenseSplit;
+  /** Lo que tenía separado para el pago al configurar la app; null si no lo dijo. */
+  openingSeparated: number | null;
 };
 
 const INTEREST_NAME = "Intereses de la tarjeta";
@@ -110,7 +112,9 @@ export async function syncPaymentInterest(
 export async function getCardData(db: Db, timeZone: string): Promise<CardData | null> {
   const { data: card, error } = await db
     .from("credit_cards")
-    .select("id, pocket_id, statement_day, payment_day, monthly_rate, rate_is_estimated, split")
+    .select(
+      "id, pocket_id, statement_day, payment_day, monthly_rate, rate_is_estimated, split, opening_separated",
+    )
     .maybeSingle();
   if (error) throw new Error("No se pudo cargar la tarjeta.");
   if (!card) return null;
@@ -196,6 +200,7 @@ export async function getCardData(db: Db, timeZone: string): Promise<CardData | 
     },
     rateIsEstimated: card.rate_is_estimated,
     split: card.split,
+    openingSeparated: card.opening_separated,
     items,
     payments,
     debt: -Number(balance.data),

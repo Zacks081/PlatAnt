@@ -18,7 +18,7 @@ import {
 import { POCKET_NOUNS, POCKET_PATHS, pocketFromSlug } from "@/lib/pockets/pockets";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Bolsillo" };
+export const metadata: Metadata = { title: "Tu plata" };
 
 type Props = Pick<PageProps<"/bolsillo/[tipo]">, "params">;
 
@@ -87,7 +87,7 @@ async function Pocket({ params }: Props) {
         </p>
         {reserved > 0 && (
           <p className="mt-1 text-sm text-muted-foreground">
-            Apartado en bolsillos y metas:{" "}
+            Separado en bolsillos:{" "}
             <span className="font-semibold text-apartado">
               {formatMoney(reserved, { currency: user.currency })}
             </span>

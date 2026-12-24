@@ -65,14 +65,14 @@ isOneToOne: true
                   ]
                 },"categories": {
                   Row: {
-                    "archived_at": string | null,"created_at": string,"icon": string,"id": string,"is_ant": boolean,"is_system": boolean,"kind": Database["public"]['Enums']["category_kind"],"name": string,"user_id": string
+                    "archived_at": string | null,"created_at": string,"icon": string,"id": string,"is_ant": boolean,"is_system": boolean,"kind": Database["public"]['Enums']["category_kind"],"name": string,"opening_budget": number | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "archived_at"?: string | null,"created_at"?: string,"icon"?: string,"id"?: string,"is_ant"?: boolean,"is_system"?: boolean,"kind": Database["public"]['Enums']["category_kind"],"name": string,"user_id"?: string
+                    "archived_at"?: string | null,"created_at"?: string,"icon"?: string,"id"?: string,"is_ant"?: boolean,"is_system"?: boolean,"kind": Database["public"]['Enums']["category_kind"],"name": string,"opening_budget"?: number | null,"user_id"?: string
                   }
                   Update: {
-                    "archived_at"?: string | null,"created_at"?: string,"icon"?: string,"id"?: string,"is_ant"?: boolean,"is_system"?: boolean,"kind"?: Database["public"]['Enums']["category_kind"],"name"?: string,"user_id"?: string
+                    "archived_at"?: string | null,"created_at"?: string,"icon"?: string,"id"?: string,"is_ant"?: boolean,"is_system"?: boolean,"kind"?: Database["public"]['Enums']["category_kind"],"name"?: string,"opening_budget"?: number | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -105,14 +105,14 @@ isOneToOne: false
                   ]
                 },"credit_cards": {
                   Row: {
-                    "created_at": string,"id": string,"monthly_rate": number,"payment_day": number,"pocket_id": string,"rate_is_estimated": boolean,"split": Database["public"]['Enums']["expense_split"],"statement_day": number,"updated_at": string,"user_id": string
+                    "created_at": string,"id": string,"monthly_rate": number,"opening_separated": number | null,"payment_day": number,"pocket_id": string,"rate_is_estimated": boolean,"split": Database["public"]['Enums']["expense_split"],"statement_day": number,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"monthly_rate"?: number,"payment_day": number,"pocket_id": string,"rate_is_estimated"?: boolean,"split"?: Database["public"]['Enums']["expense_split"],"statement_day": number,"updated_at"?: string,"user_id"?: string
+                    "created_at"?: string,"id"?: string,"monthly_rate"?: number,"opening_separated"?: number | null,"payment_day": number,"pocket_id": string,"rate_is_estimated"?: boolean,"split"?: Database["public"]['Enums']["expense_split"],"statement_day": number,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"monthly_rate"?: number,"payment_day"?: number,"pocket_id"?: string,"rate_is_estimated"?: boolean,"split"?: Database["public"]['Enums']["expense_split"],"statement_day"?: number,"updated_at"?: string,"user_id"?: string
+                    "created_at"?: string,"id"?: string,"monthly_rate"?: number,"opening_separated"?: number | null,"payment_day"?: number,"pocket_id"?: string,"rate_is_estimated"?: boolean,"split"?: Database["public"]['Enums']["expense_split"],"statement_day"?: number,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -131,14 +131,14 @@ isOneToOne: false
                   ]
                 },"debts": {
                   Row: {
-                    "closed_at": string | null,"created_at": string,"due_date": string | null,"id": string,"installment_amount": number,"installments_remaining": number,"monthly_rate": number | null,"name": string,"original_amount": number,"payment_day": number,"payment_type": Database["public"]['Enums']["debt_payment_type"],"split": Database["public"]['Enums']["expense_split"],"updated_at": string,"user_id": string
+                    "closed_at": string | null,"created_at": string,"due_date": string | null,"id": string,"installment_amount": number,"installments_remaining": number,"monthly_rate": number | null,"name": string,"opening_separated": number | null,"original_amount": number,"payment_day": number,"payment_type": Database["public"]['Enums']["debt_payment_type"],"split": Database["public"]['Enums']["expense_split"],"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "closed_at"?: string | null,"created_at"?: string,"due_date"?: string | null,"id"?: string,"installment_amount": number,"installments_remaining": number,"monthly_rate"?: number | null,"name": string,"original_amount": number,"payment_day": number,"payment_type"?: Database["public"]['Enums']["debt_payment_type"],"split"?: Database["public"]['Enums']["expense_split"],"updated_at"?: string,"user_id"?: string
+                    "closed_at"?: string | null,"created_at"?: string,"due_date"?: string | null,"id"?: string,"installment_amount": number,"installments_remaining": number,"monthly_rate"?: number | null,"name": string,"opening_separated"?: number | null,"original_amount": number,"payment_day": number,"payment_type"?: Database["public"]['Enums']["debt_payment_type"],"split"?: Database["public"]['Enums']["expense_split"],"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "closed_at"?: string | null,"created_at"?: string,"due_date"?: string | null,"id"?: string,"installment_amount"?: number,"installments_remaining"?: number,"monthly_rate"?: number | null,"name"?: string,"original_amount"?: number,"payment_day"?: number,"payment_type"?: Database["public"]['Enums']["debt_payment_type"],"split"?: Database["public"]['Enums']["expense_split"],"updated_at"?: string,"user_id"?: string
+                    "closed_at"?: string | null,"created_at"?: string,"due_date"?: string | null,"id"?: string,"installment_amount"?: number,"installments_remaining"?: number,"monthly_rate"?: number | null,"name"?: string,"opening_separated"?: number | null,"original_amount"?: number,"payment_day"?: number,"payment_type"?: Database["public"]['Enums']["debt_payment_type"],"split"?: Database["public"]['Enums']["expense_split"],"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -151,14 +151,14 @@ isOneToOne: false
                   ]
                 },"fixed_expenses": {
                   Row: {
-                    "active": boolean,"amount": number,"card_from": string | null,"category_id": string,"created_at": string,"due_day": number,"id": string,"name": string,"split": Database["public"]['Enums']["expense_split"],"updated_at": string,"user_id": string
+                    "active": boolean,"amount": number,"card_from": string | null,"category_id": string | null,"created_at": string,"due_day": number,"id": string,"name": string,"split": Database["public"]['Enums']["expense_split"],"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"amount": number,"card_from"?: string | null,"category_id": string,"created_at"?: string,"due_day": number,"id"?: string,"name": string,"split"?: Database["public"]['Enums']["expense_split"],"updated_at"?: string,"user_id"?: string
+                    "active"?: boolean,"amount": number,"card_from"?: string | null,"category_id"?: string | null,"created_at"?: string,"due_day": number,"id"?: string,"name": string,"split"?: Database["public"]['Enums']["expense_split"],"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "active"?: boolean,"amount"?: number,"card_from"?: string | null,"category_id"?: string,"created_at"?: string,"due_day"?: number,"id"?: string,"name"?: string,"split"?: Database["public"]['Enums']["expense_split"],"updated_at"?: string,"user_id"?: string
+                    "active"?: boolean,"amount"?: number,"card_from"?: string | null,"category_id"?: string | null,"created_at"?: string,"due_day"?: number,"id"?: string,"name"?: string,"split"?: Database["public"]['Enums']["expense_split"],"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -369,14 +369,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "ant_threshold": number,"created_at": string,"currency": string,"id": string,"monthly_income": number | null,"name": string,"onboarding_completed": boolean,"onboarding_step": number,"pay_days": (number)[],"pay_frequency": Database["public"]['Enums']["pay_frequency"],"time_zone": string,"updated_at": string
+                    "ant_threshold": number,"created_at": string,"currency": string,"first_pay_amount": number | null,"first_pay_on": string | null,"id": string,"monthly_income": number | null,"name": string,"onboarding_completed": boolean,"onboarding_step": number,"pay_days": (number)[],"pay_frequency": Database["public"]['Enums']["pay_frequency"],"time_zone": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "ant_threshold"?: number,"created_at"?: string,"currency"?: string,"id": string,"monthly_income"?: number | null,"name": string,"onboarding_completed"?: boolean,"onboarding_step"?: number,"pay_days"?: (number)[],"pay_frequency"?: Database["public"]['Enums']["pay_frequency"],"time_zone"?: string,"updated_at"?: string
+                    "ant_threshold"?: number,"created_at"?: string,"currency"?: string,"first_pay_amount"?: number | null,"first_pay_on"?: string | null,"id": string,"monthly_income"?: number | null,"name": string,"onboarding_completed"?: boolean,"onboarding_step"?: number,"pay_days"?: (number)[],"pay_frequency"?: Database["public"]['Enums']["pay_frequency"],"time_zone"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "ant_threshold"?: number,"created_at"?: string,"currency"?: string,"id"?: string,"monthly_income"?: number | null,"name"?: string,"onboarding_completed"?: boolean,"onboarding_step"?: number,"pay_days"?: (number)[],"pay_frequency"?: Database["public"]['Enums']["pay_frequency"],"time_zone"?: string,"updated_at"?: string
+                    "ant_threshold"?: number,"created_at"?: string,"currency"?: string,"first_pay_amount"?: number | null,"first_pay_on"?: string | null,"id"?: string,"monthly_income"?: number | null,"name"?: string,"onboarding_completed"?: boolean,"onboarding_step"?: number,"pay_days"?: (number)[],"pay_frequency"?: Database["public"]['Enums']["pay_frequency"],"time_zone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -474,6 +474,9 @@ isOneToOne: false
 "delete_pay_period":
 { Args: { "p_id": string }; Returns: undefined
                            },
+"finish_onboarding":
+{ Args: { "p_expected_end_on": string,"p_pay_month": string,"p_pay_slot": number }; Returns: string
+                           },
 "fixed_pocket_funds":
 { Args: { "p_kind": Database["public"]['Enums']["pocket_kind"],"p_pocket": string }; Returns: number
                            },
@@ -534,6 +537,9 @@ isOneToOne: false
               "balance": number,"kind": Database["public"]['Enums']["pocket_kind"],"name": string,"pocket_id": string
             }[]
                            },
+"preview_first_period":
+{ Args: { "p_expected_end_on": string,"p_pay_month": string,"p_pay_slot": number,"p_today": string }; Returns: Json
+                           },
 "reconcile_debt":
 { Args: { "p_actual": number,"p_debt": string,"p_expected": number }; Returns: number
                            },
@@ -557,6 +563,9 @@ isOneToOne: false
                            },
 "set_opening_balance":
 { Args: { "p_amount": number,"p_kind": Database["public"]['Enums']["pocket_kind"] }; Returns: undefined
+                           },
+"set_pocket_opening":
+{ Args: { "p_amount": number,"p_pocket": string }; Returns: undefined
                            },
 "sync_set_asides":
 { Args: Record<PropertyKey, never>; Returns: undefined

@@ -46,12 +46,11 @@ async function report(user: User, id: string, date = "2026-10-17") {
   );
 }
 
-async function fixed(user: User, category: string) {
+async function fixed(user: User) {
   return ok(
     await user.client
       .from("fixed_expenses")
       .insert({
-        category_id: category,
         name: "Servicio sintético",
         amount: 240,
         due_day: 20,
@@ -69,7 +68,7 @@ describe("presupuestos y cierre", () => {
   it("un tope, un gasto y un pago fijo conservan el cálculo acordado", async () => {
     const user = await createTestUser("Presupuesto");
     const ids = await ledger(user);
-    const obligation = await fixed(user, ids.expense);
+    const obligation = await fixed(user);
     const id = await pay(user, 1, "2026-10-15", 900);
     expect(await report(user, id)).toMatchObject({
       liquid: 900,
@@ -181,8 +180,8 @@ describe("presupuestos y cierre", () => {
 
   it("arrastra el faltante de una obligación vencida y permite saldo negativo", async () => {
     const user = await createTestUser("Faltante");
-    const ids = await ledger(user);
-    await fixed(user, ids.expense);
+    await ledger(user);
+    await fixed(user);
     const first = await pay(user, 1, "2026-10-15", 100);
     expect(await report(user, first)).toMatchObject({
       protected: 100,
@@ -268,8 +267,8 @@ describe("presupuestos y cierre", () => {
 
   it("mantiene el faltante si llega otro sueldo antes de vencer el gasto", async () => {
     const user = await createTestUser("Anticipo");
-    const ids = await ledger(user);
-    await fixed(user, ids.expense);
+    await ledger(user);
+    await fixed(user);
     await pay(user, 1, "2026-10-15", 100);
     const next = await pay(user, 2, "2026-10-18", 200);
     expect(await report(user, next, "2026-10-18")).toMatchObject({ liquid: 300, available: 60 });

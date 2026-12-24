@@ -47,12 +47,21 @@ export function BackLink({ href, label }: { href: string; label: string }) {
  * Encabezado de un paso. Durante el recorrido muestra el avance y, la primera vez que se pasa
  * por un paso opcional, «Saltar». Al editar desde Ajustes, solo la flecha de volver.
  */
-export function StepHeader({ step, user }: { step: StepNumber; user: CurrentUser }) {
+export function StepHeader({
+  step,
+  user,
+  skippable = true,
+}: {
+  step: StepNumber;
+  user: CurrentUser;
+  /** Falso si el paso no se puede saltar esta vez (por ejemplo, la tarjeta que ya se usa). */
+  skippable?: boolean;
+}) {
   const back = pathBeforeStep(step, user);
   // La barra de avance se ve durante todo el recorrido, también al devolverse desde el resumen.
   const inWizard = !user.onboardingCompleted;
   // «Saltar» solo tiene sentido la primera vez que se pasa por el paso.
-  const canSkip = STEPS[step - 1].optional && !isEditing(user);
+  const canSkip = skippable && STEPS[step - 1].optional && !isEditing(user);
 
   return (
     <header className="flex min-h-11 items-center gap-3">
@@ -164,7 +173,14 @@ export function DeleteButton({ action }: { action: () => Promise<void> }) {
   );
 }
 
-type Item = { href: string; name: string; detail: string; amount: string };
+type Item = {
+  href: string;
+  name: string;
+  detail?: string;
+  amount: string;
+  /** Una línea más, en ámbar: lo que ya está separado. */
+  extra?: string;
+};
 
 /** Lista de elementos registrados; cada uno abre su formulario. */
 export function ItemList({ items }: { items: Item[] }) {
@@ -182,7 +198,10 @@ export function ItemList({ items }: { items: Item[] }) {
           >
             <span className="flex min-w-0 flex-col gap-0.5">
               <span className="truncate font-semibold">{item.name}</span>
-              <span className="text-[13px] text-muted-foreground">{item.detail}</span>
+              {item.detail && (
+                <span className="text-[13px] text-muted-foreground">{item.detail}</span>
+              )}
+              {item.extra && <span className="text-[13px] text-apartado">{item.extra}</span>}
             </span>
             <span className="flex shrink-0 items-center gap-1 font-display text-base font-semibold tabular-nums">
               {item.amount}
@@ -206,11 +225,25 @@ export function AddLink({ href, children }: { href: string; children: ReactNode 
 }
 
 /** Una línea con un total: etiqueta a la izquierda y cifra a la derecha. */
-export function TotalLine({ label, amount }: { label: string; amount: string }) {
+export function TotalLine({
+  label,
+  amount,
+  tone,
+}: {
+  label: string;
+  amount: string;
+  /** Ámbar si es plata separada. */
+  tone?: "apartado";
+}) {
   return (
     <p className="flex items-baseline justify-between gap-3 px-5">
       <span className="text-muted-foreground">{label}</span>
-      <span className="font-display text-[22px] font-bold tracking-[-0.02em] tabular-nums">
+      <span
+        className={cn(
+          "font-display text-[22px] font-bold tracking-[-0.02em] tabular-nums",
+          tone && "text-apartado",
+        )}
+      >
         {amount}
       </span>
     </p>

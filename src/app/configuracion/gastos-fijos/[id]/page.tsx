@@ -4,7 +4,8 @@ import { Suspense } from "react";
 
 import { FixedExpenseForm } from "@/components/onboarding/forms";
 import { DeleteButton, ItemHeader, Screen, ScreenFallback } from "@/components/onboarding/screen";
-import { getCard, getCategories, getFixedExpenses, openStep } from "@/lib/onboarding/data";
+import { getCard, getFixedExpenses, getSeparated, openStep } from "@/lib/onboarding/data";
+import { todayInTimeZone } from "@/lib/dates";
 import { stepPath } from "@/lib/onboarding/steps";
 
 import { deleteFixedExpense, saveFixedExpense } from "../../actions";
@@ -24,10 +25,10 @@ export default function FixedExpensePage({ params }: Props) {
 async function FixedExpense({ params }: Props) {
   const { id } = await params;
   const { user, db } = await openStep(3);
-  const [categories, expenses, card] = await Promise.all([
-    getCategories(db, "expense"),
+  const [expenses, card, separated] = await Promise.all([
     getFixedExpenses(db),
     getCard(db),
+    getSeparated(db),
   ]);
 
   const isNew = id === "nuevo";
@@ -44,20 +45,22 @@ async function FixedExpense({ params }: Props) {
       <FixedExpenseForm
         key={expense?.id ?? "nuevo"}
         action={saveFixedExpense.bind(null, expense?.id ?? null)}
-        categories={categories.map((category) => ({ value: category.id, label: category.name }))}
-        otherCategoryId={categories.find((category) => category.name === "Otros")?.id ?? null}
         askSplit={user.payFrequency === "biweekly"}
-        hasCard={card !== null}
+        // En la configuración la tarjeta se registra después: ya se puede elegir.
+        hasCard={card !== null || !user.onboardingCompleted}
         initial={
           expense && {
             amount: expense.amount,
             name: expense.name,
-            categoryId: expense.category_id,
             dueDay: expense.due_day,
             split: expense.split,
             paidWith: expense.card_from ? "credit_card" : "account",
           }
         }
+        separated={
+          user.onboardingCompleted ? undefined : (separated.fixed.get(expense?.id ?? "") ?? null)
+        }
+        today={todayInTimeZone(user.timeZone)}
       />
     </Screen>
   );

@@ -67,7 +67,7 @@ async function FixedPocket({ params, searchParams }: Props) {
   // Con tarjeta no se paga desde aquí: la app anota el cobro sola el día de pago.
   const onCard = fixed.card_from !== null;
   const actions = [
-    { slug: "apartar", label: "Apartar", Icon: Plus },
+    { slug: "separar", label: "Separar", Icon: Plus },
     { slug: "sacar", label: "Sacar", Icon: Minus },
     { slug: "pagar", label: "Pagar", Icon: Check },
   ].filter((action) => !onCard || action.slug !== "pagar");
@@ -123,7 +123,7 @@ async function FixedPocket({ params, searchParams }: Props) {
             <p className="mt-1 text-sm text-muted-foreground">
               {onCard ? (
                 <>
-                  Se paga con la tarjeta: el día {fixed.due_day} la app lo anota sola y lo apartado
+                  Se paga con la tarjeta: el día {fixed.due_day} la app lo anota sola y lo separado
                   pasa a la cuota de la tarjeta.
                 </>
               ) : progress.ready ? (
@@ -221,7 +221,7 @@ async function FixedPocket({ params, searchParams }: Props) {
           </ul>
         ) : (
           <p className="rounded-[24px] bg-card p-5 text-muted-foreground">
-            Todavía no hay movimientos. Cuando te paguen, la quincena aparta aquí lo que le toca.
+            Todavía no hay movimientos. Cuando te paguen, la quincena separa aquí lo que le toca.
           </p>
         )}
       </section>

@@ -118,7 +118,7 @@ export function AdvanceForm({
         <p className="text-[13px] text-muted-foreground">
           No es un ingreso: la plata entra a tu {pocketLabel?.toLowerCase() ?? "cuenta"} y la deuda
           de la tarjeta sube {amount ? money(amount) : "lo mismo"}. Las cuotas van bajando y se
-          apartan solas de tus quincenas.
+          separan solas de tus quincenas.
         </p>
       </section>
 
