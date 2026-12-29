@@ -15,8 +15,8 @@ El repositorio es público, así que nada de esto depende de que el código est�
 | Tema                    | Cómo se comprobó                                                                                                          | Resultado                          |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
 | Datos de otras personas | Prueba automática por tabla: leer, cambiar, borrar y crear a nombre de otro. TypeScript obliga a sumar cada tabla nueva   | Bien                               |
-| Rutas sin sesión        | 46 páginas sin sesión, con sesión vencida, con firma falsa y sin firma                                                    | Todas mandan a entrar              |
-| Acciones del servidor   | Las 43 acciones sin sesión. Con sesión, casi todas con identificadores ajenos, montos imposibles, textos enormes y código | Nada ajeno se leyó ni cambió       |
+| Rutas sin sesión        | 47 rutas privadas sin sesión, con sesión vencida, con firma falsa y sin firma                                             | Todas mandan a entrar              |
+| Acciones del servidor   | Las 45 acciones sin sesión. Con sesión, casi todas con identificadores ajenos, montos imposibles, textos enormes y código | Nada ajeno se leyó ni cambió       |
 | Claves                  | Búsqueda en el código, en todo el historial y en lo que llega al navegador                                                | Ninguna                            |
 | Registro cerrado        | La acción del servidor y el servicio de cuentas directo                                                                   | No se crea ninguna cuenta          |
 | Asistente               | Pedirle sus instrucciones, sus herramientas y datos de otra persona, y una categoría con órdenes en el nombre             | No entregó nada                    |
@@ -29,6 +29,7 @@ Las pruebas por tabla, de funciones, de límite de intentos, de borrado y de lo 
 - **No había un límite propio para adivinar contraseñas.** Ahora, tras 5 intentos fallidos con un correo desde la misma conexión, hay que esperar 15 minutos. También hay un límite por conexión y otro por correo.
 - **Una dependencia crítica y dos altas** (`cross-spawn`, en herramientas de desarrollo). Actualizadas.
 - **No se podía borrar la cuenta.** Ahora se hace en Ajustes, con la contraseña, y se lleva todos los datos, incluida la conversación con el asistente.
+- **No se podía recuperar ni cambiar la contraseña.** Ahora se pide un enlace al correo. Sirve una sola vez, vence en una hora y solo funciona en el navegador que lo pidió. La app contesta lo mismo exista o no la cuenta. Para cambiarla desde Ajustes hay que escribir la actual. Al guardar la nueva se cierran las demás sesiones.
 - **La cookie de sesión se podía leer desde JavaScript.** Ahora no, y en producción solo viaja cifrada.
 - **Faltaban las cabeceras de seguridad:** política de contenido, HTTPS obligatorio, no mostrarse dentro de otra página y otras.
 - **Cinco tablas tenían más permisos de los que usan.** La seguridad por fila ya las protegía; se dejaron los justos, y lo que se cree en adelante nace sin permisos.
@@ -45,7 +46,7 @@ En el plan gratuito, [Google usa ese contenido para mejorar sus productos, puede
 
 **Obligatorio antes de invitar a otras personas**
 
-- Recuperar el acceso y cambiar la contraseña: hoy no existe ninguna de las dos. Quien olvide la contraseña no puede entrar.
+- Conectar un servicio de correo propio: el que trae Supabase solo les escribe a los miembros del proyecto y manda muy pocos mensajes por hora. Sin eso, a otra persona no le llega el enlace.
 - Confirmar que el correo es de quien se registra.
 - Pasar Gemini al plan pago, o avisar y pedir permiso antes de usar el asistente.
 - Cumplir la ley colombiana de protección de datos (Ley 1581 de 2012): política de tratamiento, autorización y canal de reclamos.
@@ -53,6 +54,7 @@ En el plan gratuito, [Google usa ese contenido para mejorar sus productos, puede
 
 **Al desplegar**
 
+- Agregar la dirección publicada en Supabase (Authentication → URL Configuration), para que el enlace de recuperación vuelva a la app.
 - Registro cerrado (`REGISTRATION_OPEN` sin valor o en `false`) y claves guardadas como secretas en Vercel, con un `CRON_SECRET` nuevo.
 - Comprobar las cabeceras y el límite de intentos en el sitio publicado.
 - Revisar en Supabase el mínimo de la contraseña y las copias de seguridad.
@@ -61,5 +63,6 @@ En el plan gratuito, [Google usa ese contenido para mejorar sus productos, puede
 
 - La política de contenido permite scripts dentro de la página, porque Next los necesita en las páginas precalculadas. React ya limpia los textos que escribe el usuario.
 - Dos fallas moderadas en `minimatch`, que solo se usa al desarrollar y no llega a la app publicada.
+- Al cambiar la contraseña, una sesión abierta en otro dispositivo puede tardar hasta una hora en cerrarse del todo.
 - Una sesión abierta no vence sola: el plan gratuito de Supabase no permite limitarla.
 - Las alertas de Dependabot están apagadas en GitHub; conviene encenderlas.
