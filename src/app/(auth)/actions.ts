@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import type { FormState } from "@/lib/auth/form-state";
 import { authMessages, signInErrorMessage, signUpErrorMessage } from "@/lib/auth/messages";
+import { clearLoginAttempts, takeLoginAttempt, takeSignUpAttempt } from "@/lib/auth/rate-limit";
 import { signInSchema, signUpSchema } from "@/lib/auth/validation";
 import { isRegistrationOpen } from "@/lib/env";
 import { firstFieldErrors, readForm } from "@/lib/forms";
@@ -18,9 +19,13 @@ export async function signIn(_previous: FormState, formData: FormData): Promise<
   const parsed = signInSchema.safeParse(form);
   if (!parsed.success) return { errors: firstFieldErrors(parsed.error), values };
 
+  const { email } = parsed.data;
+  if (!(await takeLoginAttempt(email))) return { message: authMessages.tooManyAttempts, values };
+
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) return { message: signInErrorMessage(error), values };
+  await clearLoginAttempts(email);
 
   redirect("/");
 }
@@ -38,6 +43,7 @@ export async function signUp(_previous: FormState, formData: FormData): Promise<
   const parsed = signUpSchema.safeParse(form);
   if (!parsed.success) return { errors: firstFieldErrors(parsed.error), values };
   const { name, email, password } = parsed.data;
+  if (!(await takeSignUpAttempt())) return { message: authMessages.tooManyAttempts, values };
 
   const { error: createError } = await createAdminClient().auth.admin.createUser({
     email,

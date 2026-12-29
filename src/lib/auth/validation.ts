@@ -39,4 +39,10 @@ export const signInSchema = z.object({
   password: z.string().min(1, "Escribe tu contraseña."),
 });
 
+/** Pedir el enlace para recuperar la contraseña. */
+export const resetRequestSchema = z.object({ email });
+
+/** La contraseña nueva, al cambiarla o recuperarla. */
+export const newPasswordSchema = z.object({ newPassword });
+
 export const signUpSchema = z.object({ name, email, password: newPassword });

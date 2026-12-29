@@ -9,6 +9,8 @@ export const authMessages = {
   generic: "Algo falló de nuestro lado. Intenta de nuevo en un momento.",
   registrationClosed: "El registro está cerrado por ahora.",
   signUpFailed: "No pudimos crear la cuenta con ese correo. Si ya tienes una, entra con ella.",
+  wrongPassword: "Esa no es tu contraseña.",
+  samePassword: "Esa es la contraseña que ya tienes. Escribe una distinta.",
   weakPassword: "Esa contraseña es muy fácil de adivinar. Prueba con otra.",
 } as const;
 
@@ -35,6 +37,18 @@ export function signUpErrorMessage(error: AuthErrorLike): string {
       return authMessages.weakPassword;
     case "over_request_rate_limit":
       return authMessages.tooManyAttempts;
+    default:
+      return authMessages.generic;
+  }
+}
+
+/** Traduce un error al guardar la contraseña nueva. */
+export function newPasswordErrorMessage(error: AuthErrorLike): string {
+  switch (error?.code) {
+    case "same_password":
+      return authMessages.samePassword;
+    case "weak_password":
+      return authMessages.weakPassword;
     default:
       return authMessages.generic;
   }

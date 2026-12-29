@@ -3,14 +3,19 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { getSupabasePublicEnv } from "@/lib/env";
 
+import { sessionCookieOptions } from "./cookie-options";
+
 /**
  * Páginas para quien no ha entrado. Sin sesión, son las únicas que se pueden abrir;
  * con sesión, no tienen sentido y mandan al inicio.
  */
 const GUEST_PATHS = ["/entrar", "/registro"];
 
-const isGuestPath = (pathname: string) =>
-  GUEST_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+/** Recuperar la contraseña sirve con o sin sesión: también se olvida estando adentro. */
+const OPEN_PATHS = ["/recuperar"];
+
+const matches = (paths: string[], pathname: string) =>
+  paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
 /**
  * Corre antes de cada página: renueva la sesión si está por vencer y decide si
@@ -22,6 +27,7 @@ export async function updateSession(request: NextRequest) {
   const { url, publishableKey } = getSupabasePublicEnv();
 
   const supabase = createServerClient(url, publishableKey, {
+    cookieOptions: sessionCookieOptions,
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -58,8 +64,9 @@ export async function updateSession(request: NextRequest) {
     return redirect;
   };
 
-  if (!isSignedIn && !isGuestPath(pathname)) return redirectTo("/entrar");
-  if (isSignedIn && isGuestPath(pathname)) return redirectTo("/");
+  const isGuestPath = matches(GUEST_PATHS, pathname);
+  if (!isSignedIn && !isGuestPath && !matches(OPEN_PATHS, pathname)) return redirectTo("/entrar");
+  if (isSignedIn && isGuestPath) return redirectTo("/");
 
   return response;
 }

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { takeAttempt } from "@/lib/auth/rate-limit";
 import type { CurrentUser } from "@/lib/auth/session";
 import { formatIsoDate, todayInTimeZone } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
@@ -68,6 +69,11 @@ export async function askAssistant(
   question: string,
 ): Promise<{ reply: string } | { error: keyof typeof CHAT_ERRORS }> {
   if ((await questionsLeft(db, user)) === 0) return { error: "limit" };
+  // El límite de arriba cuenta las respuestas guardadas. Este cuenta los intentos, también los que
+  // fallan o llegan a la vez, para que nadie gaste sin fin la cuota de Gemini.
+  if (!(await takeAttempt(`chat:${user.id}`, CHAT_DAILY_LIMIT * 2, 24 * 60))) {
+    return { error: "limit" };
+  }
 
   const [{ facts, amounts, spending }, history] = await Promise.all([
     getSummary(db, user),

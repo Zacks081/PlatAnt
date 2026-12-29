@@ -8,7 +8,7 @@ let ana: TestUser;
 let beto: TestUser;
 
 const subscription = (name: string) => ({
-  endpoint: `https://push.example.com/${name}-${crypto.randomUUID()}`,
+  endpoint: `https://fcm.googleapis.com/fcm/send/${name}-${crypto.randomUUID()}`,
   p256dh: "clave-publica",
   auth: "secreto",
 });
@@ -66,8 +66,22 @@ describe("suscripciones al celular", () => {
     expect(gone.data).toEqual([]);
   });
 
+  it("solo direcciones de los servicios de los navegadores", async () => {
+    for (const endpoint of [
+      "https://interno.example.com/x",
+      "https://169.254.169.254/latest/",
+      "https://fcm.googleapis.com.example.com/x",
+      "https://fcm.googleapis.com@example.com/x",
+    ]) {
+      const result = await ana.client
+        .from("push_subscriptions")
+        .insert({ ...subscription("ana"), endpoint });
+      expect(result.error?.code, endpoint).toBe("23514");
+    }
+  });
+
   it("solo direcciones https, y sin sesión no se puede", async () => {
-    const insecure = { ...subscription("ana"), endpoint: "http://push.example.com/x" };
+    const insecure = { ...subscription("ana"), endpoint: "http://fcm.googleapis.com/x" };
     expect((await ana.client.from("push_subscriptions").insert(insecure)).error).not.toBeNull();
     const anonymous = await anonymousClient().from("push_subscriptions").insert(subscription("x"));
     expect(anonymous.error).not.toBeNull();

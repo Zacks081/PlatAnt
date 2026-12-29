@@ -15,11 +15,16 @@ export default function SignInPage() {
       title="Hola de nuevo"
       description="Entra para ver cómo va tu plata."
       footer={
-        isRegistrationOpen() && (
-          <Link href="/registro" className={authLinkClass}>
-            Crear una cuenta
+        <>
+          <Link href="/recuperar" className={authLinkClass}>
+            Olvidé mi contraseña
           </Link>
-        )
+          {isRegistrationOpen() && (
+            <Link href="/registro" className={authLinkClass}>
+              Crear una cuenta
+            </Link>
+          )}
+        </>
       }
     >
       <AuthForm
