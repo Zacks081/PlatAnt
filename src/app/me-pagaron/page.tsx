@@ -52,7 +52,7 @@ async function Payday({ searchParams }: Props) {
         // Un pago de hasta dos meses atrás, por si se registra tarde.
         minDate={addDays(today, -62)}
         initial={{ amount: suggested, date: formatIsoDate(today), pocket }}
-        note={`Abre ${PERIOD_WORDS[user.payFrequency].next}: la app separa desde donde te pagaron. En los bolsillos puedes consultar qué quedó pendiente.`}
+        note={`Con este pago empieza ${PERIOD_WORDS[user.payFrequency].next}. La app separa lo de tus gastos fijos, y en Bolsillos ves si faltó algo.`}
         autoFocus
         pay={{
           choose: { last: last ? instanceFromRow(last) : null, payDays: user.payDays },

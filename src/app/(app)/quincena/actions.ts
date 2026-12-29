@@ -128,11 +128,10 @@ export async function registerPay(
   });
   const money = (value: number) => formatMoney(value, { currency: user.currency });
   if (error?.code === "PA428") {
-    const earlier = user.payFrequency === "monthly" ? "pagos" : "quincenas";
     return {
       values: { ...values, prior: "" },
       prior: {
-        message: `De tus gastos fijos que vencen antes del próximo pago, ${money(Number(error.details))} les tocaban a ${earlier} de antes de usar la app. ¿Ya tienes esa plata separada?`,
+        message: `Para los gastos fijos que vienen, ${money(Number(error.details))} debían salir de tu pago anterior. ¿Ya tienes esa plata guardada?`,
       },
     };
   }
@@ -186,7 +185,7 @@ export async function updatePay(
   if (error?.code === "PA409") return { message: "Solo puedes corregir tu último pago.", values };
   if (error?.code === "PA423") {
     return {
-      message: "Primero revierte los movimientos que usaron la plata que separó ese pago.",
+      message: "Ya usaste plata que se separó con este pago. Borra primero esos movimientos.",
       values,
     };
   }
@@ -209,9 +208,7 @@ export async function deletePay(periodId: string, back: string): Promise<void> {
   const { db } = await openApp();
   const { error } = await db.rpc("delete_pay_period", { p_id: idSchema.parse(periodId) });
   if (error?.code === "PA423") {
-    await setFlash(
-      "Primero revierte los pagos o retiros que usaron la plata que separó esa quincena.",
-    );
+    await setFlash("Ya usaste plata que se separó con este pago. Borra primero esos movimientos.");
     finish(safeReturnPath(back));
   }
   await setFlash(error ? "No pudimos borrar el pago." : "Pago borrado");

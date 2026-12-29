@@ -461,8 +461,8 @@ export function CardForm({
         saved={separated}
         note={
           nextPayment
-            ? `El próximo pago es el ${nextPayment.on}, de unos ${nextPayment.amount}. Lo que ya tengas separado para él no cuenta como libre.`
-            : "Lo que ya tengas separado para el próximo pago no cuenta como libre."
+            ? `El próximo pago es el ${nextPayment.on}, de unos ${nextPayment.amount}. Si ya guardaste plata para él, ponla aquí. La app no la cuenta como plata para gastar.`
+            : "Si ya guardaste plata para el próximo pago, ponla aquí. La app no la cuenta como plata para gastar."
         }
       />
       {!onboarding && (

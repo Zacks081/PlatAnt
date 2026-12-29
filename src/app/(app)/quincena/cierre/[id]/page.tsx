@@ -52,15 +52,15 @@ async function Closing({ params }: Props) {
         <dl className="mt-3 grid gap-2 border-t border-border pt-3 text-sm tabular-nums">
           {[
             ["Recibiste", spending.received],
-            ["Presupuesto de gastos variables", spending.planned],
-            ["Gastaste en variables", spending.spent],
+            ["Tu presupuesto de la quincena", spending.planned],
+            ["Gastaste sin contar lo fijo", spending.spent],
             ["Pagaste en gastos fijos", spending.fixedPaid],
             ["En bolsillos", spending.protected],
-            ["Faltó por separar", spending.missing],
+            ["No alcanzaste a separar", spending.missing],
             ["Separado para la tarjeta", spending.card],
             ["Separado para deudas", spending.debts],
             ["Separado para metas", spending.goals],
-            ["Sin registrar", spending.reconciled],
+            ["Diferencia en tus cuadres", spending.reconciled],
           ].map(([label, value]) => (
             <div key={label} className="flex justify-between gap-2">
               <dt className="text-muted-foreground">{label}</dt>

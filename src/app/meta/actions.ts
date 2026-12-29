@@ -50,7 +50,10 @@ export async function moveGoalMoney(
     });
     if (error) return { message: "No pudimos guardar. Intenta de nuevo en un momento.", values };
     if (amount > Number(funds)) {
-      return { errors: { amount: "No hay tanto ahorrado en ese medio." }, values };
+      return {
+        errors: { amount: "No tienes tanto ahorrado ahí. Escribe un valor menor." },
+        values,
+      };
     }
   }
 

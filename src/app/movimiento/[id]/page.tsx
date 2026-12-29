@@ -269,7 +269,7 @@ async function Movement({ params, searchParams }: Props) {
               <ConfirmDelete
                 action={deletePay.bind(null, latest.id, back)}
                 title="¿Borrar este pago?"
-                description="Se quita el ingreso y se cierra la quincena que abrió, con lo que separó. No se puede deshacer."
+                description="Se borra este pago, y la plata que se separó con él deja de estar separada. No se puede deshacer."
               />
             }
           />
@@ -370,7 +370,11 @@ async function Movement({ params, searchParams }: Props) {
           <ConfirmDelete
             action={deleteMovement.bind(null, movement.id, back)}
             title={`¿Borrar este ${noun}?`}
-            description="Se quita del historial y de tus saldos. No se puede deshacer."
+            description={
+              movement.counted_on
+                ? "Se quita del historial. Tu saldo se mantiene igual, porque ya estaba contemplado cuando lo contaste. No se puede deshacer."
+                : "Se quita del historial y de tus saldos. No se puede deshacer."
+            }
           />
         }
       />
@@ -479,7 +483,7 @@ function PocketMovementDetail({
         <p className="px-1 text-[13px] text-muted-foreground">
           {byCard
             ? "Lo pagó la tarjeta el día del cobro: la app lo anotó sola y la plata del bolsillo pasó a la cuota de la tarjeta."
-            : "Lo separó la quincena al registrar el pago. Para devolverlo a la cuenta, usa «Sacar» en el bolsillo."}
+            : "La app separó esta plata cuando registraste tu pago. Si la necesitas, entra al bolsillo y toca «Sacar»."}
         </p>
       )}
       {(pocket.fixed_expense_id || goal) && (

@@ -154,7 +154,7 @@ export function PaydayForm({
               />
             </FieldCard>
             <Button type="submit" name="prior" value="included" size="lg" disabled={isPending}>
-              Sí, ya la incluí en mi saldo inicial
+              Sí, y está en el saldo que escribí al empezar
             </Button>
             <Button
               type="submit"
@@ -164,7 +164,7 @@ export function PaydayForm({
               size="lg"
               disabled={isPending}
             >
-              Sí, quedó fuera del saldo inicial
+              Sí, pero no la puse en ese saldo
             </Button>
             <Button
               type="submit"
@@ -175,7 +175,7 @@ export function PaydayForm({
               disabled={isPending}
               className="w-full"
             >
-              No, apártala de este pago
+              No, sepárala de este pago
             </Button>
             <p className="text-[13px] text-estado-regular-texto">
               Elige si ya habías contado esa plata al escribir tus saldos de inicio.

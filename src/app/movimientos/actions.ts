@@ -9,6 +9,7 @@ import { setFlash } from "@/lib/flash";
 import { firstFieldErrors, readForm, type FormState } from "@/lib/forms";
 import { formatMoney } from "@/lib/money";
 import { getBalances, openApp, type Db, type MovementKind } from "@/lib/movements/data";
+import { onDayLabel } from "@/lib/movements/format";
 import { settleCard } from "@/lib/credit-card/data";
 import { DEBTS_PATH } from "@/lib/credit-card/paths";
 import { settleDebts } from "@/lib/debts/data";
@@ -159,6 +160,7 @@ export async function saveMovement(
     "date",
     "description",
     "installments",
+    "counted",
   ]);
 
   const parsed = movementSchema.safeParse(values);
@@ -169,11 +171,15 @@ export async function saveMovement(
     return { errors: { date: "La fecha no puede ser después de hoy." }, values };
   }
 
-  let current: { category_id: string | null } | null = null;
+  let current: {
+    category_id: string | null;
+    pocket_id: string;
+    counted_on: string | null;
+  } | null = null;
   if (id) {
     const { data } = await db
       .from("movements")
-      .select("category_id")
+      .select("category_id, pocket_id, counted_on")
       .eq("id", idSchema.parse(id))
       .eq("origin", "manual")
       .maybeSingle();
@@ -214,11 +220,51 @@ export async function saveMovement(
     return { errors: { installments: "Escribe a cuántas cuotas (1 a 120)." }, values };
   }
 
+  // Si ya contó su saldo ese día o después, este movimiento puede estar incluido en lo que contó:
+  // se pregunta, para no restarlo (o sumarlo) dos veces.
+  const occurredOn = formatIsoDate(movement.date);
+  let countedOn: string | null = null;
+  if (current) {
+    const same = current.pocket_id === movement.pocketId;
+    if (same && current.counted_on && occurredOn <= current.counted_on) {
+      countedOn = current.counted_on;
+    }
+  } else {
+    const { data: on, error } = await db.rpc("balance_counted_on", {
+      p_pocket: movement.pocketId,
+      p_on: occurredOn,
+    });
+    if (error) return { message: SAVE_ERROR, values };
+    if (on && values.counted === `yes:${on}`) countedOn = on;
+    else if (on && values.counted !== `no:${on}`) {
+      const { data: setup } = await db.rpc("setup_day", { p_user: user.id });
+      const balance = `tu saldo en ${pocket.kind === "cash" ? "efectivo" : "la cuenta"}`;
+      const day = onDayLabel(on, todayInTimeZone(user.timeZone));
+      const what =
+        on === setup
+          ? `escribiste ${balance} al configurar la app`
+          : `hiciste un cuadre de ${balance}`;
+      const where = on === setup ? "ese saldo" : "ese cuadre";
+      return {
+        values,
+        counted: {
+          on,
+          question: `${day.charAt(0).toUpperCase()}${day.slice(1)} ${what}. ¿Este ${kind === "expense" ? "gasto" : "ingreso"} que quieres registrar estaba contemplado en ${where}?`,
+          hint:
+            kind === "expense"
+              ? "Si es así, tu saldo se mantiene igual y el gasto no se resta otra vez. Si no estaba contemplado, se resta de tu saldo."
+              : "Si es así, tu saldo se mantiene igual y el ingreso no se suma otra vez. Si no estaba contemplado, se suma a tu saldo.",
+        },
+      };
+    }
+  }
+
   const row = {
     amount: movement.amount,
     category_id: category.id,
     pocket_id: movement.pocketId,
-    occurred_on: formatIsoDate(movement.date),
+    counted_on: countedOn,
+    occurred_on: occurredOn,
     description: movement.description || null,
   };
   const saved = id
@@ -247,7 +293,7 @@ export async function saveMovement(
   if (isCard) await settleCard(db, user.timeZone);
   const warning = kind === "expense" ? await negativeWarning(db, [pocket.kind]) : "";
   await setFlash(
-    `${kind === "expense" ? "Gasto" : "Ingreso"} de ${formatMoney(movement.amount, { currency: user.currency })} ${id ? "actualizado" : "guardado"}${warning}`,
+    `${kind === "expense" ? "Gasto" : "Ingreso"} de ${formatMoney(movement.amount, { currency: user.currency })} ${id ? "actualizado" : "guardado"}${countedOn ? ". Tu saldo se mantiene igual" : ""}${warning}`,
   );
   finish(safeReturnPath(back));
 }
