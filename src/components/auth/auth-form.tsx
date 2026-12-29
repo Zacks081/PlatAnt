@@ -5,6 +5,7 @@ import { useActionState, useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { emptyFormState, type FormState } from "@/lib/auth/form-state";
+import { cn } from "@/lib/utils";
 
 export type AuthField = {
   name: string;
@@ -21,10 +22,18 @@ type AuthFormProps = {
   fields: AuthField[];
   submitLabel: string;
   pendingLabel: string;
+  /** El botón va en coral: lo que hace no se puede deshacer. */
+  destructive?: boolean;
 };
 
 /** Formulario de las pantallas de cuenta: una tarjeta con los campos y el botón principal. */
-export function AuthForm({ action, fields, submitLabel, pendingLabel }: AuthFormProps) {
+export function AuthForm({
+  action,
+  fields,
+  submitLabel,
+  pendingLabel,
+  destructive = false,
+}: AuthFormProps) {
   const [state, formAction, isPending] = useActionState(action, emptyFormState);
   const [showPassword, setShowPassword] = useState(false);
   const formId = useId();
@@ -110,7 +119,12 @@ export function AuthForm({ action, fields, submitLabel, pendingLabel }: AuthForm
         {state.message}
       </p>
 
-      <Button type="submit" size="lg" disabled={isPending} className="w-full">
+      <Button
+        type="submit"
+        size="lg"
+        disabled={isPending}
+        className={cn("w-full", destructive && "bg-gasto text-background hover:bg-gasto/85")}
+      >
         {isPending ? pendingLabel : submitLabel}
       </Button>
     </form>

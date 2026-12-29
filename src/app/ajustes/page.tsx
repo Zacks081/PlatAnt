@@ -144,6 +144,13 @@ async function Settings() {
             Cerrar sesión
           </button>
         </form>
+        <Link
+          href="/ajustes/borrar-cuenta"
+          className={`${rowClass} outline-none focus-visible:ring-3 focus-visible:ring-ring/50`}
+        >
+          <span>Borrar mi cuenta</span>
+          <ChevronRight aria-hidden="true" className="size-[18px] shrink-0 text-muted-foreground" />
+        </Link>
       </Group>
     </Screen>
   );
