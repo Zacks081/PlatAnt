@@ -5,6 +5,7 @@ import { Suspense, type ReactNode } from "react";
 
 import { PageHeader, Screen, ScreenFallback } from "@/components/onboarding/screen";
 import { getAlertSettings } from "@/lib/alerts/data";
+import { PASSWORD_PATH } from "@/lib/auth/recovery";
 import { requireOnboardedUser } from "@/lib/auth/session";
 import { getCard, getDebts, getFixedExpenses, getGoals } from "@/lib/onboarding/data";
 import { stepPath, type StepNumber } from "@/lib/onboarding/steps";
@@ -135,6 +136,13 @@ async function Settings() {
             </span>
             <ChevronRight aria-hidden="true" className="size-[18px] shrink-0" />
           </span>
+        </Link>
+        <Link
+          href={PASSWORD_PATH}
+          className={`${rowClass} outline-none focus-visible:ring-3 focus-visible:ring-ring/50`}
+        >
+          <span>Cambiar contraseña</span>
+          <ChevronRight aria-hidden="true" className="size-[18px] shrink-0 text-muted-foreground" />
         </Link>
         <form action={signOut}>
           <button

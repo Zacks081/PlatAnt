@@ -56,3 +56,14 @@ export async function clearLoginAttempts(email: string): Promise<void> {
 export async function takeSignUpAttempt(): Promise<boolean> {
   return takeAttempt(`signup-ip:${hash(await clientIp())}`, 10, 60);
 }
+
+/**
+ * Pedir el enlace para recuperar la contraseña. El límite por correo evita que alguien le llene el
+ * buzón a otra persona.
+ */
+export async function takeResetAttempt(email: string): Promise<boolean> {
+  return (
+    (await takeAttempt(`reset-ip:${hash(await clientIp())}`, 10, 60)) &&
+    (await takeAttempt(`reset-email:${hash(email)}`, 3, 60))
+  );
+}

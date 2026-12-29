@@ -11,8 +11,11 @@ import { sessionCookieOptions } from "./cookie-options";
  */
 const GUEST_PATHS = ["/entrar", "/registro"];
 
-const isGuestPath = (pathname: string) =>
-  GUEST_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+/** Recuperar la contraseña sirve con o sin sesión: también se olvida estando adentro. */
+const OPEN_PATHS = ["/recuperar"];
+
+const matches = (paths: string[], pathname: string) =>
+  paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
 /**
  * Corre antes de cada página: renueva la sesión si está por vencer y decide si
@@ -61,8 +64,9 @@ export async function updateSession(request: NextRequest) {
     return redirect;
   };
 
-  if (!isSignedIn && !isGuestPath(pathname)) return redirectTo("/entrar");
-  if (isSignedIn && isGuestPath(pathname)) return redirectTo("/");
+  const isGuestPath = matches(GUEST_PATHS, pathname);
+  if (!isSignedIn && !isGuestPath && !matches(OPEN_PATHS, pathname)) return redirectTo("/entrar");
+  if (isSignedIn && isGuestPath) return redirectTo("/");
 
   return response;
 }

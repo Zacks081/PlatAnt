@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { getSummary } from "@/lib/assistant/insights";
+import { isRecentRecovery } from "@/lib/auth/recovery";
 import { toCurrentUser } from "@/lib/auth/session";
 import type { Db } from "@/lib/movements/data";
 import type { Database } from "@/lib/supabase/database.types";
@@ -11,7 +12,9 @@ import {
   anonymousClient,
   createTestUser,
   deleteTestUsers,
+  lastEmailLink,
   listFunctions,
+  recoveryClient,
 } from "./local-supabase";
 
 vi.mock("server-only", () => ({}));
@@ -226,6 +229,46 @@ describe("lo que recibe el proveedor de IA", () => {
       "proximoPago",
       "quincena",
     ]);
+  });
+});
+
+describe("recuperar la contraseña", () => {
+  const redirectTo = "http://localhost:3001/recuperar/enlace";
+  const follow = async (link: string) =>
+    new URL((await fetch(link, { redirect: "manual" })).headers.get("location")!);
+
+  it("el enlace sirve una vez, solo a quien lo pidió, y cierra las demás sesiones", async () => {
+    const eva = await createTestUser("Eva");
+    const asking = recoveryClient();
+    expect((await asking.auth.resetPasswordForEmail(eva.email, { redirectTo })).error).toBeNull();
+    const link = await lastEmailLink(eva.email);
+    const landing = await follow(link);
+    expect(landing.origin + landing.pathname).toBe(redirectTo);
+    const code = landing.searchParams.get("code")!;
+
+    expect((await recoveryClient().auth.exchangeCodeForSession(code)).error).not.toBeNull();
+    expect((await asking.auth.exchangeCodeForSession(code)).error).toBeNull();
+    expect((await follow(link)).searchParams.get("code")).toBeNull();
+
+    // La sesión dice que se abrió con el enlace; la que se abrió con la contraseña, no.
+    const claims = async (client: typeof asking) => (await client.auth.getClaims()).data?.claims;
+    expect(isRecentRecovery(await claims(asking))).toBe(true);
+    expect(isRecentRecovery(await claims(eva.client))).toBe(false);
+
+    expect((await asking.auth.updateUser({ password: "otra-clave-456" })).error).toBeNull();
+    await asking.auth.signOut({ scope: "others" });
+    expect((await eva.client.auth.refreshSession()).error).not.toBeNull();
+    expect((await asking.auth.refreshSession()).error).toBeNull();
+  });
+
+  it("contesta igual si el correo no existe, y no manda a sitios ajenos", async () => {
+    const missing = await recoveryClient().auth.resetPasswordForEmail("nadie@prueba.example.com");
+    expect(missing.error).toBeNull();
+    const asking = recoveryClient();
+    await asking.auth.resetPasswordForEmail(beto.email, {
+      redirectTo: "https://evil.example.com/recuperar/enlace",
+    });
+    expect((await follow(await lastEmailLink(beto.email))).origin).toBe("http://localhost:3001");
   });
 });
 
