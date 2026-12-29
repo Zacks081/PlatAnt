@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import type { CurrentUser } from "@/lib/auth/session";
 import { compareDates, formatIsoDate, todayInTimeZone } from "@/lib/dates";
 import { setFlash } from "@/lib/flash";
 import { firstFieldErrors, readForm, type FormState } from "@/lib/forms";
@@ -25,6 +26,9 @@ import {
   safeReturnPath,
   transferSchema,
 } from "@/lib/movements/validation";
+import { FIXED_PAYMENT, matchPendingPayment, pendingPaymentValue } from "@/lib/pockets/fixed";
+import { getPendingPayments } from "@/lib/pockets/fixed-data";
+import { getAntThreshold } from "@/lib/reports/data";
 import {
   POCKET_NOUNS,
   POCKET_PATHS,
@@ -143,6 +147,60 @@ async function syncCardPlan(
   return error?.message ?? null;
 }
 
+/** Un gasto nuevo que es el pago de un gasto fijo: sale de su bolsillo y completa lo que falte. */
+async function payFixedExpense(
+  db: Db,
+  user: CurrentUser,
+  payment: string,
+  back: string,
+  values: Record<string, string>,
+): Promise<FormState> {
+  // Si al final no se puede pagar, el formulario vuelve sin la respuesta anterior.
+  const retry = { ...values, fixed: "" };
+  const parsed = movementSchema
+    .pick({ amount: true, date: true, pocketId: true })
+    .safeParse(values);
+  if (!parsed.success) return { errors: firstFieldErrors(parsed.error), values: retry };
+  const { amount, date, pocketId } = parsed.data;
+  if (compareDates(date, todayInTimeZone(user.timeZone)) > 0) {
+    return { errors: { date: "La fecha no puede ser después de hoy." }, values: retry };
+  }
+  const [fixedId, dueOn] = payment.slice(FIXED_PAYMENT.length).split(":");
+  const { data: pocket } = await db.from("pockets").select("kind").eq("id", pocketId).maybeSingle();
+  if (pocket?.kind !== "account" && pocket?.kind !== "cash") {
+    return {
+      errors: { pocketId: "Los gastos fijos se pagan desde tu cuenta o tu efectivo." },
+      values: retry,
+    };
+  }
+  const { error } = await db.rpc("pay_fixed_expense", {
+    p_fixed_expense: idSchema.parse(fixedId),
+    p_amount: amount,
+    p_occurred_on: formatIsoDate(date),
+    p_cover_from_account: true,
+    p_due_on: dueOn,
+    p_source: pocket.kind,
+  });
+  if (error?.code === "PA409") return { message: "Ya registraste este pago.", values: retry };
+  if (error?.code === "PA422") {
+    return {
+      message: "No te alcanza la plata para este pago. Elige otro lugar o revisa tu saldo.",
+      values: retry,
+    };
+  }
+  if (error) return { message: SAVE_ERROR, values: retry };
+
+  const { data: fixed } = await db
+    .from("fixed_expenses")
+    .select("name")
+    .eq("id", fixedId)
+    .maybeSingle();
+  await setFlash(
+    `${fixed?.name ?? "Gasto"} pagado: ${formatMoney(amount, { currency: user.currency })}`,
+  );
+  finish(safeReturnPath(back));
+}
+
 /** Guardar un gasto o un ingreso, nuevo (`id` en null) o editado. */
 export async function saveMovement(
   kind: MovementKind,
@@ -161,7 +219,13 @@ export async function saveMovement(
     "description",
     "installments",
     "counted",
+    "fixed",
   ]);
+
+  // Respondió que sí es el pago de un gasto fijo.
+  if (kind === "expense" && !id && values.fixed.startsWith(FIXED_PAYMENT)) {
+    return payFixedExpense(db, user, values.fixed, back, values);
+  }
 
   const parsed = movementSchema.safeParse(values);
   if (!parsed.success) return { errors: firstFieldErrors(parsed.error), values };
@@ -220,6 +284,28 @@ export async function saveMovement(
     return { errors: { installments: "Escribe a cuántas cuotas (1 a 120)." }, values };
   }
 
+  // Si parece el pago de un gasto fijo pendiente, se pregunta: suelto, la plata separada para ese
+  // gasto seguiría guardada y se restaría dos veces de lo libre.
+  if (kind === "expense" && !id && !isCard && values.fixed !== "no") {
+    const [pending, threshold] = await Promise.all([
+      getPendingPayments(db),
+      getAntThreshold(db, user),
+    ]);
+    const match = matchPendingPayment(movement, pending, threshold);
+    if (match) {
+      return {
+        values,
+        ask: {
+          name: "fixed",
+          question: `Tienes pendiente el pago de ${match.name} por ${formatMoney(match.amount, { currency: user.currency })}. ¿Este gasto es ese pago?`,
+          hint: `Si es así, se usa la plata que ya tenías separada y el pago de ${match.name} queda hecho. Si no, se guarda como un gasto aparte.`,
+          yes: { value: pendingPaymentValue(match), label: `Sí, es el pago de ${match.name}` },
+          no: { value: "no", label: "No, es otro gasto" },
+        },
+      };
+    }
+  }
+
   // Si ya contó su saldo ese día o después, este movimiento puede estar incluido en lo que contó:
   // se pregunta, para no restarlo (o sumarlo) dos veces.
   const occurredOn = formatIsoDate(movement.date);
@@ -247,8 +333,10 @@ export async function saveMovement(
       const where = on === setup ? "ese saldo" : "ese cuadre";
       return {
         values,
-        counted: {
-          on,
+        ask: {
+          name: "counted",
+          yes: { value: `yes:${on}`, label: "Sí, ya estaba contemplado" },
+          no: { value: `no:${on}`, label: "No, no estaba contemplado" },
           question: `${day.charAt(0).toUpperCase()}${day.slice(1)} ${what}. ¿Este ${kind === "expense" ? "gasto" : "ingreso"} que quieres registrar estaba contemplado en ${where}?`,
           hint:
             kind === "expense"

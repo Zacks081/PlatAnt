@@ -136,6 +136,8 @@ export const fixedExpenseSchema = z.object({
   dueDay: dayOfMonth("Elige el día de pago."),
   split: z.enum(["first", "second", "half"], { error: "Elige de qué quincena sale." }),
   paidWith: z.enum(["account", "credit_card"], { error: "Elige con qué se paga." }),
+  /** Si se paga una parte cada quincena; vacío cuando no se pregunta. */
+  parts: z.enum(["one", "two", ""]),
 });
 
 /** Tasa mensual en porcentaje. Acepta coma o punto; vacío significa «no la sé». */

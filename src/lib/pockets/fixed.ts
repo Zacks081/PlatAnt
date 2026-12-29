@@ -66,6 +66,41 @@ export function pocketProgress(balance: number, total: number) {
   };
 }
 
+/** «Sí, es el pago de Casa» viaja como `fixed:<gasto>:<vencimiento>`. */
+export const FIXED_PAYMENT = "fixed:";
+
+export type PendingPayment = { id: string; name: string; dueOn: string; amount: number };
+
+export const pendingPaymentValue = (payment: PendingPayment) =>
+  `${FIXED_PAYMENT}${payment.id}:${payment.dueOn}`;
+
+const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/**
+ * El gasto fijo pendiente que parece ser este gasto: el que se nombra en la descripción o el que
+ * vale exactamente lo mismo. Por el valor solo se fija en gastos de más de `ignoreUpTo`, para no
+ * preguntar en cada compra pequeña.
+ */
+export function matchPendingPayment(
+  expense: { amount: number; description: string },
+  pending: readonly PendingPayment[],
+  ignoreUpTo: number,
+): PendingPayment | undefined {
+  const words = ` ${plain(expense.description).replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  return (
+    pending.find((payment) => words.includes(` ${plain(payment.name)} `)) ??
+    pending.find((payment) => payment.amount === expense.amount && expense.amount > ignoreUpTo)
+  );
+}
+
+/** Lo que se paga de una vez: el valor del gasto o, si se paga por partes, lo de una quincena. */
+export function fixedPayment(
+  fixed: { amount: number; per_period: boolean },
+  portion?: number | null,
+): number {
+  return fixed.per_period ? (portion ?? Math.ceil(fixed.amount / 2)) : fixed.amount;
+}
+
 export type QuincenaPocket = {
   balance: number;
   total: number;

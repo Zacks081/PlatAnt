@@ -127,6 +127,14 @@ export async function saveIncome(_previous: FormState, formData: FormData): Prom
     })
     .eq("id", user.id);
   if (error) return { ...SAVE_ERROR, values };
+  // Con un solo pago al mes ya no hay partes de quincena.
+  if (parsed.data.payFrequency === "monthly") {
+    const { error: partsError } = await db
+      .from("fixed_expenses")
+      .update({ per_period: false })
+      .eq("per_period", true);
+    if (partsError) return { ...SAVE_ERROR, values };
+  }
 
   finish(pathAfterStep(1, user));
 }
@@ -164,7 +172,15 @@ export async function saveFixedExpense(
   formData: FormData,
 ): Promise<FormState> {
   const { user, db } = await openStep(3);
-  const values = readForm(formData, ["amount", "name", "dueDay", "split", "paidWith", "separated"]);
+  const values = readForm(formData, [
+    "amount",
+    "name",
+    "dueDay",
+    "split",
+    "paidWith",
+    "parts",
+    "separated",
+  ]);
 
   const parsed = fixedExpenseSchema.safeParse(values);
   const separated = readSeparated(user, values.separated);
@@ -197,6 +213,7 @@ export async function saveFixedExpense(
     due_day: parsed.data.dueDay,
     split: parsed.data.split,
     card_from: cardFrom,
+    per_period: parsed.data.parts === "two" && parsed.data.split === "half" && cardFrom === null,
   };
   const saved = fixedId
     ? await db.from("fixed_expenses").update(row).eq("id", fixedId).select("id").single()

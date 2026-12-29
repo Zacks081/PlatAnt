@@ -90,6 +90,7 @@ describe("gasto fijo", () => {
     dueDay: "5",
     split: "first",
     paidWith: "account",
+    parts: "",
   };
 
   it("acepta uno válido y limpia el nombre", () => {
@@ -99,6 +100,7 @@ describe("gasto fijo", () => {
       dueDay: 5,
       split: "first",
       paidWith: "account",
+      parts: "",
     });
   });
 
@@ -109,6 +111,7 @@ describe("gasto fijo", () => {
       dueDay: "",
       split: "",
       paidWith: "account",
+      parts: "",
     });
     expect(Object.keys(errors).sort()).toEqual(["amount", "dueDay", "name", "split"]);
   });

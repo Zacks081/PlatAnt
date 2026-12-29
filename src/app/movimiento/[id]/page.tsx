@@ -483,7 +483,9 @@ function PocketMovementDetail({
         <p className="px-1 text-[13px] text-muted-foreground">
           {byCard
             ? "Lo pagó la tarjeta el día del cobro: la app lo anotó sola y la plata del bolsillo pasó a la cuota de la tarjeta."
-            : "La app separó esta plata cuando registraste tu pago. Si la necesitas, entra al bolsillo y toca «Sacar»."}
+            : goal
+              ? "Estaba separada para esta meta y la app la pasó cuando registraste tu pago siguiente. Si la necesitas, entra a Metas y toca «Sacar»."
+              : "La app separó esta plata cuando registraste tu pago. Si la necesitas, entra al bolsillo y toca «Sacar»."}
         </p>
       )}
       {(pocket.fixed_expense_id || goal) && (

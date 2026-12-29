@@ -13,6 +13,21 @@ export const SPLIT_LABELS: Record<ExpenseSplit, string> = {
   half: "mitad y mitad",
 };
 
+/** Cuándo se paga un gasto fijo, para las listas: «Día 5 · mitad y mitad». */
+export function fixedExpenseDetail(
+  expense: { due_day: number; split: ExpenseSplit; per_period: boolean; card_from: string | null },
+  biweekly: boolean,
+): string {
+  if (expense.per_period) return "Una parte cada quincena";
+  return [
+    `Día ${expense.due_day}`,
+    biweekly ? SPLIT_LABELS[expense.split] : null,
+    expense.card_from ? "Con tarjeta" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 export function installmentsLeft(count: number): string {
   return count === 1 ? "Falta 1 cuota" : `Faltan ${count} cuotas`;
 }

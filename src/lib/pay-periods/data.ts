@@ -4,7 +4,7 @@ import type { CurrentUser } from "@/lib/auth/session";
 import { formatIsoDate, parseIsoDate, todayInTimeZone } from "@/lib/dates";
 import type { Db } from "@/lib/movements/data";
 import { upcomingPay } from "@/lib/pay-periods/schedule";
-import { quincenaPocketTotals } from "@/lib/pockets/fixed";
+import { fixedPayment, quincenaPocketTotals } from "@/lib/pockets/fixed";
 import { getFixedPockets } from "@/lib/pockets/fixed-data";
 import { nextPayStatus, setAsideTotals } from "@/lib/pay-periods/summary";
 
@@ -35,7 +35,7 @@ async function getSetAsides(db: Db, periodId: string, today: string) {
   const { data, error } = await db
     .from("set_asides")
     .select(
-      "id, pay_period_id, fixed_expense_id, amount, prior_amount, due_on, paid_movement_id, paid:movements!set_asides_user_id_paid_movement_id_fkey(amount, occurred_on), fixed_expenses(name, amount)",
+      "id, pay_period_id, fixed_expense_id, amount, prior_amount, due_on, paid_movement_id, paid:movements!set_asides_user_id_paid_movement_id_fkey(amount, occurred_on), fixed_expenses(name, amount, per_period)",
     )
     .or(`pay_period_id.eq.${periodId},and(paid_movement_id.is.null,due_on.lt.${today})`)
     .order("due_on")
@@ -90,7 +90,7 @@ function fixedExpenseItems(
   const items = [...byDue.values()].map((row) => {
     const fixedExpenseId = row.fixed_expense_id!;
     const pocket = pockets.get(fixedExpenseId);
-    const total = row.fixed_expenses?.amount ?? 0;
+    const total = row.fixed_expenses ? fixedPayment(row.fixed_expenses, row.amount) : 0;
     const available = remainingFunds.get(fixedExpenseId) ?? 0;
     const balance = row.paid ? 0 : Math.min(total, available);
     remainingFunds.set(fixedExpenseId, available - balance);

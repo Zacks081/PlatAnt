@@ -91,6 +91,22 @@ export const categorySchema = z.object({
 /** Categorías «Otros»: al elegirlas se puede escribir una categoría nueva. */
 export const OTHER_CATEGORIES = ["Otros", "Otros ingresos"];
 
+/** Las que trae la app (`seed_user_defaults`). Cualquier otra la creó o la renombró la persona. */
+export const DEFAULT_CATEGORIES = [
+  "Comida",
+  "Transporte",
+  "Vivienda",
+  "Servicios",
+  "Salud",
+  "Educación",
+  "Entretenimiento",
+  "Deudas",
+  "Ahorro",
+  "Comisiones y cargos",
+  "Salario",
+  ...OTHER_CATEGORIES,
+];
+
 /** Donde va el costo de un retiro. */
 export const FEES_CATEGORY = "Comisiones y cargos";
 

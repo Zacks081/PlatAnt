@@ -52,7 +52,11 @@ export async function getAlerts(db: Db, user: CurrentUser) {
     getCardData(db, user.timeZone),
     getDebtsData(db, user.timeZone),
     getFixedPockets(db),
-    db.from("fixed_expenses").select("id, due_day").eq("active", true).is("card_from", null),
+    db
+      .from("fixed_expenses")
+      .select("id, due_day, per_period")
+      .eq("active", true)
+      .is("card_from", null),
   ]);
   if (fixedExpenses.error) throw new Error("No se pudieron cargar los gastos fijos.");
   const today = pay.today;
@@ -77,7 +81,8 @@ export async function getAlerts(db: Db, user: CurrentUser) {
   }
   for (const row of fixedExpenses.data) {
     const pocket = fixedPockets.get(row.id);
-    if (!pocket) continue;
+    // Lo que se paga una parte cada quincena ya salió arriba: no tiene un día fijo del mes.
+    if (!pocket || row.per_period) continue;
     const dueOn = nextFixedDue(today, row.due_day);
     const due = formatIsoDate(dueOn);
     // shortcut: un pago adelantado de un vencimiento de la quincena siguiente no se ve aquí y
