@@ -60,8 +60,8 @@ export async function movePocketMoney(
     return {
       errors: {
         amount: into
-          ? "No hay tanto disponible en ese origen."
-          : "No hay tanto separado en ese origen.",
+          ? "No tienes tanta plata libre ahí. Escribe un valor menor o elige otro lugar."
+          : "No tienes tanta plata separada ahí. Escribe un valor menor.",
       },
       values,
     };
@@ -106,18 +106,22 @@ export async function payFromPocket(
   });
   if (error?.code === "PA402") {
     const missing = Number(error.details);
-    const sourceLabel = source === "account" ? "la cuenta" : "el efectivo";
+    const freeMoney =
+      source === "account" ? "la plata libre de tu cuenta" : "tu plata libre en efectivo";
     return {
       values: { ...values, cover: "" },
       shortfall: {
-        message: `Tienes ${money(Math.max(0, amount - missing))} separados en ${sourceLabel}. ¿Completas los ${money(missing)} que faltan desde ahí?`,
+        message: `Separaste ${money(Math.max(0, amount - missing))} y te faltan ${money(missing)} para este pago. ¿Los sacamos de ${freeMoney}?`,
         label: "Sí, completar el pago",
       },
     };
   }
-  if (error?.code === "PA409") return { message: "Ese vencimiento ya está pagado.", values };
+  if (error?.code === "PA409") return { message: "Ya registraste este pago.", values };
   if (error?.code === "PA422")
-    return { message: "No hay fondos suficientes en el medio elegido.", values };
+    return {
+      message: "No te alcanza la plata para este pago. Elige otro lugar o revisa tu saldo.",
+      values,
+    };
   if (error) return { message: SAVE_ERROR, values };
 
   const { data: fixed } = await db.from("fixed_expenses").select("name").eq("id", id).maybeSingle();

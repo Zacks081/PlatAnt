@@ -34,8 +34,8 @@ async function EditDebt({ params }: Pick<PageProps<"/deuda/[id]/editar">, "param
             title="¿Borrar esta deuda?"
             description={
               debt.payments.length > 0
-                ? "Deja de contarse y de separarse. Los pagos que registraste quedan en el historial como gastos, así tus saldos no cambian. No se puede deshacer."
-                : "Deja de contarse y de separarse. No se puede deshacer."
+                ? "La deuda se borra y la app ya no separa plata para ella. Los pagos que hiciste quedan como gastos y tu saldo no cambia. No se puede deshacer."
+                : "La deuda se borra y la app ya no separa plata para ella. No se puede deshacer."
             }
           />
         }

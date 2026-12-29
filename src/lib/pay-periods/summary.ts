@@ -17,9 +17,9 @@ export const PERIOD_WORDS: Record<
     title: "Tu quincena",
     the: "la quincena",
     opened: "Quincena abierta",
-    next: "tu próxima quincena",
+    next: "tu nueva quincena",
   },
-  monthly: { title: "Tu mes", the: "el mes", opened: "Mes abierto", next: "tu próximo mes" },
+  monthly: { title: "Tu mes", the: "el mes", opened: "Mes abierto", next: "tu nuevo mes" },
 };
 
 export type SetAsideTotalsInput = {

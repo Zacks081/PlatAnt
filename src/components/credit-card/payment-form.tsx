@@ -58,16 +58,16 @@ export function CardPaymentForm({
 
   const month = shortcuts?.month ?? 0;
   const note = !shortcuts
-    ? "Pagar no es un gasto nuevo. De la deuda solo baja el capital: si hay intereses, los anota la app."
+    ? "Este pago no cuenta como gasto. Una parte baja tu deuda y otra paga los intereses, si los hay; la app hace esa cuenta."
     : month === 0
-      ? `${shortcuts.billPaid ? "Ya pagaste la cuota de este mes." : "Este mes no tienes cuota por pagar."} Lo que pagues ahora es abono a capital: baja la deuda y tus compras terminan antes.`
+      ? `${shortcuts.billPaid ? "Ya pagaste la cuota de este mes." : "Este mes no tienes cuota por pagar."} Todo lo que pagues ahora baja tu deuda, y terminas de pagar antes.`
       : amount !== null && amount > month
-        ? `Lo que pasa de la cuota del mes (${money(amount - month)}) es abono: baja la deuda y tus compras terminan antes.`
+        ? `Pagas ${money(amount - month)} más que la cuota. Eso baja tu deuda, y terminas de pagar antes.`
         : amount !== null && amount < month
           ? `Pagas menos de la cuota del mes: los ${money(month - amount)} que faltan siguen pendientes.`
           : setAside
-            ? "La cuota de este mes ya estaba separada, así que tu libre para gastar no cambia. Si pagas más, lo que sobra es abono y baja la deuda."
-            : "No es un gasto nuevo. De la deuda baja el capital; si hay intereses, los anota la app. Si pagas más, lo que sobra es abono.";
+            ? "La cuota de este mes ya estaba separada, así que tu libre para gastar no cambia. Si pagas más, lo que sobra baja tu deuda."
+            : "Este pago no cuenta como gasto. Una parte baja tu deuda y otra paga los intereses, si los hay; la app hace esa cuenta. Si pagas más, lo que sobra baja tu deuda.";
 
   return (
     <form action={formAction} noValidate className="flex flex-1 flex-col gap-5">

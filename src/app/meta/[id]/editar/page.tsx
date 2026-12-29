@@ -34,7 +34,7 @@ async function EditGoal({ params }: Pick<PageProps<"/meta/[id]/editar">, "params
             description={
               goal.saved > 0
                 ? "Lo que ahorraste en ella vuelve a la cuenta o al efectivo, libre para gastar. No se puede deshacer."
-                : "Deja de separarse. No se puede deshacer."
+                : "La app ya no va a separar plata para esta meta. No se puede deshacer."
             }
           />
         }

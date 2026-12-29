@@ -229,14 +229,14 @@ isOneToOne: false
                   ]
                 },"movements": {
                   Row: {
-                    "amount": number,"category_id": string | null,"created_at": string,"description": string | null,"fixed_due_on": string | null,"fixed_prior": boolean,"fixed_source": Database["public"]['Enums']["pocket_kind"],"id": string,"kind": Database["public"]['Enums']["movement_kind"],"occurred_on": string,"origin": Database["public"]['Enums']["movement_origin"],"parent_id": string | null,"pay_period_id": string | null,"pocket_id": string,"to_pocket_id": string | null,"user_id": string
+                    "amount": number,"category_id": string | null,"counted_on": string | null,"created_at": string,"description": string | null,"fixed_due_on": string | null,"fixed_prior": boolean,"fixed_source": Database["public"]['Enums']["pocket_kind"],"id": string,"kind": Database["public"]['Enums']["movement_kind"],"occurred_on": string,"origin": Database["public"]['Enums']["movement_origin"],"parent_id": string | null,"pay_period_id": string | null,"pocket_id": string,"to_pocket_id": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"category_id"?: string | null,"created_at"?: string,"description"?: string | null,"fixed_due_on"?: string | null,"fixed_prior"?: boolean,"fixed_source"?: Database["public"]['Enums']["pocket_kind"],"id"?: string,"kind": Database["public"]['Enums']["movement_kind"],"occurred_on": string,"origin"?: Database["public"]['Enums']["movement_origin"],"parent_id"?: string | null,"pay_period_id"?: string | null,"pocket_id": string,"to_pocket_id"?: string | null,"user_id"?: string
+                    "amount": number,"category_id"?: string | null,"counted_on"?: string | null,"created_at"?: string,"description"?: string | null,"fixed_due_on"?: string | null,"fixed_prior"?: boolean,"fixed_source"?: Database["public"]['Enums']["pocket_kind"],"id"?: string,"kind": Database["public"]['Enums']["movement_kind"],"occurred_on": string,"origin"?: Database["public"]['Enums']["movement_origin"],"parent_id"?: string | null,"pay_period_id"?: string | null,"pocket_id": string,"to_pocket_id"?: string | null,"user_id"?: string
                   }
                   Update: {
-                    "amount"?: number,"category_id"?: string | null,"created_at"?: string,"description"?: string | null,"fixed_due_on"?: string | null,"fixed_prior"?: boolean,"fixed_source"?: Database["public"]['Enums']["pocket_kind"],"id"?: string,"kind"?: Database["public"]['Enums']["movement_kind"],"occurred_on"?: string,"origin"?: Database["public"]['Enums']["movement_origin"],"parent_id"?: string | null,"pay_period_id"?: string | null,"pocket_id"?: string,"to_pocket_id"?: string | null,"user_id"?: string
+                    "amount"?: number,"category_id"?: string | null,"counted_on"?: string | null,"created_at"?: string,"description"?: string | null,"fixed_due_on"?: string | null,"fixed_prior"?: boolean,"fixed_source"?: Database["public"]['Enums']["pocket_kind"],"id"?: string,"kind"?: Database["public"]['Enums']["movement_kind"],"occurred_on"?: string,"origin"?: Database["public"]['Enums']["movement_origin"],"parent_id"?: string | null,"pay_period_id"?: string | null,"pocket_id"?: string,"to_pocket_id"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -465,7 +465,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "charge_card_fixed_expenses":
+            "balance_counted_on":
+{ Args: { "p_on": string,"p_pocket": string }; Returns: string
+                           },
+"charge_card_fixed_expenses":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
 "check_pay_period_reserves":
@@ -566,6 +569,12 @@ isOneToOne: false
                            },
 "set_pocket_opening":
 { Args: { "p_amount": number,"p_pocket": string }; Returns: undefined
+                           },
+"setup_day":
+{ Args: { "p_user": string }; Returns: string
+                           },
+"shift_counted":
+{ Args: { "p_delta": number,"p_on": string,"p_origin": Database["public"]['Enums']["movement_origin"],"p_pocket": string,"p_user": string }; Returns: undefined
                            },
 "sync_set_asides":
 { Args: Record<PropertyKey, never>; Returns: undefined

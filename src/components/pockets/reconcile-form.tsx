@@ -97,7 +97,10 @@ export function ReconcileForm({ action, expected, currency, card = false }: Reco
   function cashNote() {
     if (!result) return "Mira tu app del banco o cuenta tu billetera y escribe cuánto hay.";
     if (result.kind === "none") return "Tu saldo ya cuadra: no se registra nada.";
-    return `Se registra hoy un «${reconciliationLabel(result.kind).toLowerCase()}» de ${money(result.amount)}, y el saldo queda en ${money(actual ?? 0)}.`;
+    const gap = worse
+      ? `Te faltan ${money(result.amount)} frente a lo que dice la app`
+      : `Tienes ${money(result.amount)} más de lo que dice la app`;
+    return `${gap}. Quedan anotados como «${reconciliationLabel(result.kind)}» y tu saldo pasa a ${money(actual ?? 0)}.`;
   }
 
   function cardNote() {
@@ -106,6 +109,6 @@ export function ReconcileForm({ action, expected, currency, card = false }: Reco
     const after = `la deuda queda en ${money(actual ?? 0)}, igual que en el banco`;
     return worse
       ? `Los ${money(result.amount)} se registran como «Intereses y cargos» y ${after}.`
-      : `Se registra un ajuste a favor de ${money(result.amount)} y ${after}.`;
+      : `Debes ${money(result.amount)} menos de lo que decía la app. Se corrige tu deuda y queda en ${money(actual ?? 0)}, igual que en el banco.`;
   }
 }

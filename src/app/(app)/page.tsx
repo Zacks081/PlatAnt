@@ -124,7 +124,7 @@ async function Home() {
                 ? "Tu cuenta y tu efectivo están en negativo."
                 : `${capitalize(POCKET_NOUNS[negative[0].kind].your)} está en negativo.`}
             </span>{" "}
-            Seguro falta registrar algo; tócalo para cuadrarlo.
+            Seguro te faltó anotar algo. Tócalo y escribe cuánto tienes de verdad.
           </p>
         )}
         {/* Antes del primer pago, o desde PAY_WINDOW_DAYS antes del siguiente. */}
