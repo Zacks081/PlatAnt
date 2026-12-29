@@ -45,6 +45,19 @@ export type TestClient = SupabaseClient<Database>;
 /** Cliente con la clave secreta: salta la seguridad por fila. Solo para preparar y revisar. */
 export const admin: TestClient = createClient<Database>(local.url, local.secretKey, clientOptions);
 
+/** Las funciones que ofrece la base de datos, con los nombres de sus parámetros. */
+export async function listFunctions(): Promise<[string, string[]][]> {
+  const headers = { apikey: local.secretKey, Authorization: `Bearer ${local.secretKey}` };
+  const spec = await (await fetch(`${local.url}/rest/v1/`, { headers })).json();
+  return Object.entries<{ post: { parameters: { schema?: { properties?: object } }[] } }>(
+    spec.paths,
+  ).flatMap(([path, { post }]) =>
+    path.startsWith("/rpc/")
+      ? [[path.slice(5), Object.keys(post.parameters[0]?.schema?.properties ?? {})]]
+      : [],
+  );
+}
+
 /** Cliente sin sesión, como alguien que llama al servicio desde afuera. */
 export function anonymousClient(): TestClient {
   return createClient<Database>(local.url, local.publishableKey, clientOptions);

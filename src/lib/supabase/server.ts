@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 
 import { getSupabasePublicEnv } from "@/lib/env";
 
+import { sessionCookieOptions } from "./cookie-options";
 import type { Database } from "./database.types";
 
 /**
@@ -17,6 +18,7 @@ export async function createClient() {
   const { url, publishableKey } = getSupabasePublicEnv();
 
   return createServerClient<Database>(url, publishableKey, {
+    cookieOptions: sessionCookieOptions,
     cookies: {
       getAll() {
         return cookieStore.getAll();

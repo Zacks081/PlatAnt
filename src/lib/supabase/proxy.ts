@@ -3,6 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { getSupabasePublicEnv } from "@/lib/env";
 
+import { sessionCookieOptions } from "./cookie-options";
+
 /**
  * Páginas para quien no ha entrado. Sin sesión, son las únicas que se pueden abrir;
  * con sesión, no tienen sentido y mandan al inicio.
@@ -22,6 +24,7 @@ export async function updateSession(request: NextRequest) {
   const { url, publishableKey } = getSupabasePublicEnv();
 
   const supabase = createServerClient(url, publishableKey, {
+    cookieOptions: sessionCookieOptions,
     cookies: {
       getAll() {
         return request.cookies.getAll();

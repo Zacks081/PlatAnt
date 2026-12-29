@@ -401,6 +401,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"rate_limits": {
+                  Row: {
+                    "hits": number,"key": string,"resets_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "hits": number,"key": string,"resets_at": string
+                  }
+                  Update: {
+                    "hits"?: number,"key"?: string,"resets_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"sent_alerts": {
                   Row: {
                     "key": string,"sent_at": string,"user_id": string
@@ -581,6 +595,9 @@ isOneToOne: false
                            },
 "sync_set_asides":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"take_attempt":
+{ Args: { "p_key": string,"p_limit": number,"p_minutes": number }; Returns: boolean
                            },
 "update_pay_period":
 { Args: { "p_amount": number,"p_expected_end_on"?: string,"p_id": string,"p_pocket_kind"?: Database["public"]['Enums']["pocket_kind"],"p_received_on": string }; Returns: undefined
