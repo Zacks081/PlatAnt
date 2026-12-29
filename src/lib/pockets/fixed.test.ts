@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  fixedPayment,
+  matchPendingPayment,
   nextDueDate,
   pocketActionFromSlug,
   pocketDue,
@@ -104,5 +106,27 @@ describe("movimientos dentro del bolsillo", () => {
         pocketId,
       ),
     ).toEqual({ title: "Pago Gasolina", incoming: false });
+  });
+});
+
+describe("pagos de gastos fijos", () => {
+  it("por partes se paga lo de la quincena; todo junto, el valor del mes", () => {
+    expect(fixedPayment({ amount: 600_001, per_period: true }, 300_000)).toBe(300_000);
+    expect(fixedPayment({ amount: 600_001, per_period: true })).toBe(300_001);
+    expect(fixedPayment({ amount: 600_000, per_period: false }, 300_000)).toBe(600_000);
+  });
+
+  it("reconoce un gasto que es el pago de un gasto fijo", () => {
+    const rent = { id: "a", name: "Arriendo", dueOn: "2026-12-29", amount: 300_000 };
+    const plan = { id: "b", name: "Plan de datós", dueOn: "2027-01-10", amount: 15_000 };
+    const match = (amount: number, description = "") =>
+      matchPendingPayment({ amount, description }, [rent, plan], 20_000)?.id;
+    expect(match(300_000)).toBe("a");
+    expect(match(200_000, "Abono al ARRIENDO.")).toBe("a");
+    expect(match(12_000, "plan de datos enero")).toBe("b");
+    // Mismo valor pero pequeño, valor distinto, o el nombre solo como parte de otra palabra.
+    expect(match(15_000)).toBeUndefined();
+    expect(match(299_000)).toBeUndefined();
+    expect(match(40_000, "arriendos")).toBeUndefined();
   });
 });

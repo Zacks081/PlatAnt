@@ -11,8 +11,14 @@ export type FormState = {
   errors?: FieldErrors;
   /** Lo que la persona había escrito, para no borrárselo. Nunca incluye contraseñas. */
   values?: Record<string, string>;
-  /** Pregunta si un movimiento ya estaba contemplado en el saldo que se contó el día `on`. */
-  counted?: { on: string; question: string; hint: string };
+  /** Algo que hay que responder antes de guardar: cada botón envía `name` con su valor. */
+  ask?: {
+    name: string;
+    question: string;
+    hint: string;
+    yes: { value: string; label: string };
+    no: { value: string; label: string };
+  };
 };
 
 export const emptyFormState: FormState = {};

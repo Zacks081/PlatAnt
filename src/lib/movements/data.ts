@@ -179,11 +179,11 @@ export async function getTransferFee(db: Db, transferId: string) {
   return data?.amount ?? null;
 }
 
-/** La categoría y el bolsillo del último movimiento de ese tipo, para proponerlos de nuevo. */
+/** De dónde salió (o a dónde entró) el último movimiento de ese tipo, para proponerlo de nuevo. */
 export async function getLastUsed(db: Db, kind: MovementKind) {
   const result = await db
     .from("movements")
-    .select("category_id, pocket_id")
+    .select("pocket_id")
     .eq("origin", "manual")
     .eq("kind", kind)
     // El costo de un retiro no cuenta: lo guarda la app, no lo eligió la persona.

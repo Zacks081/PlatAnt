@@ -70,10 +70,12 @@ function SplitField({
   form,
   ask,
   saved,
+  onValueChange,
 }: {
   form: ReturnType<typeof useForm>;
   ask: boolean;
   saved: string | undefined;
+  onValueChange?: (split: string) => void;
 }) {
   if (!ask) return <input type="hidden" name="split" value={saved ?? "half"} />;
   return (
@@ -82,6 +84,7 @@ function SplitField({
       label="Sale de"
       options={SPLIT_OPTIONS}
       defaultValue={form.value("split", saved ?? "half")}
+      onValueChange={onValueChange}
       error={form.errors.split}
     />
   );
@@ -278,6 +281,7 @@ type FixedExpenseFormProps = {
     dueDay: number;
     split: string;
     paidWith: string;
+    parts: string;
   };
   /** Lo que ya tenía separado; undefined fuera de la configuración inicial. */
   separated?: number | null;
@@ -287,6 +291,11 @@ type FixedExpenseFormProps = {
 const PAID_WITH_OPTIONS = [
   { value: "account", label: "Cuenta" },
   { value: "credit_card", label: "Tarjeta" },
+];
+
+const PARTS_OPTIONS = [
+  { value: "one", label: "Todo junto" },
+  { value: "two", label: "Por mitades" },
 ];
 
 export function FixedExpenseForm({
@@ -300,10 +309,15 @@ export function FixedExpenseForm({
   const form = useForm(action);
   const [paidWith, setPaidWith] = useState(form.value("paidWith", initial?.paidWith ?? "account"));
   const [dueDay, setDueDay] = useState(form.value("dueDay", initial?.dueDay ?? 30));
+  const [split, setSplit] = useState(form.value("split", initial?.split ?? "half"));
+  const [parts, setParts] = useState(form.value("parts", initial?.parts ?? "one"));
   const [amount, setAmount] = useState<number | null>(initial?.amount ?? null);
   const [saved, setSaved] = useState<number>(separated ?? 0);
   const onCard = hasCard && paidWith === "credit_card";
   const onboarding = separated !== undefined;
+  // La mitad de cada quincena puede ser para guardar hasta el día de pago o para pagarla ya.
+  const askParts = askSplit && split === "half" && !onCard;
+  const byParts = askParts && parts === "two";
 
   return (
     <FormShell form={form} submitLabel="Guardar">
@@ -324,15 +338,19 @@ export function FixedExpenseForm({
           defaultValue={form.value("name", initial?.name)}
           error={form.errors.name}
         />
-        <SelectRow
-          name="dueDay"
-          label="Día de pago"
-          options={dayOptions("Día ")}
-          layout="grid"
-          defaultValue={dueDay}
-          onValueChange={setDueDay}
-          error={form.errors.dueDay}
-        />
+        {byParts ? (
+          <input type="hidden" name="dueDay" value={dueDay} />
+        ) : (
+          <SelectRow
+            name="dueDay"
+            label="Día de pago"
+            options={dayOptions("Día ")}
+            layout="grid"
+            defaultValue={dueDay}
+            onValueChange={setDueDay}
+            error={form.errors.dueDay}
+          />
+        )}
         {hasCard ? (
           <SegmentedRow
             name="paidWith"
@@ -344,8 +362,25 @@ export function FixedExpenseForm({
         ) : (
           <input type="hidden" name="paidWith" value="account" />
         )}
-        <SplitField form={form} ask={askSplit} saved={initial?.split} />
+        <SplitField form={form} ask={askSplit} saved={initial?.split} onValueChange={setSplit} />
+        {askParts ? (
+          <SegmentedRow
+            name="parts"
+            label="Lo pagas"
+            options={PARTS_OPTIONS}
+            value={parts}
+            onChange={setParts}
+          />
+        ) : (
+          <input type="hidden" name="parts" value="" />
+        )}
       </FieldCard>
+      {byParts && (
+        <Note>
+          Pagas {amount ? formatMoney(Math.ceil(amount / 2)) : "la mitad"} con cada pago que
+          recibes. La app te lo separa apenas te pagan y te lo recuerda antes del siguiente pago.
+        </Note>
+      )}
       <SeparatedField
         form={form}
         label="Ya tienes separado"
@@ -353,7 +388,9 @@ export function FixedExpenseForm({
         onValueChange={setSaved}
         note={`¿Ya guardaste plata para este gasto? Ponla aquí: se suma a lo que tienes y no cuenta como libre.${
           amount
-            ? ` Para el pago del ${shortDate(nextDueDate(today, Number(dueDay)))} te faltan ${missing(amount, saved)}.`
+            ? byParts
+              ? ` Para la mitad de esta quincena te faltan ${missing(Math.ceil(amount / 2), saved)}.`
+              : ` Para el pago del ${shortDate(nextDueDate(today, Number(dueDay)))} te faltan ${missing(amount, saved)}.`
             : ""
         }`}
       />
@@ -364,7 +401,8 @@ export function FixedExpenseForm({
         </Note>
       ) : (
         askSplit &&
-        !onboarding && (
+        !onboarding &&
+        !byParts && (
           <Note>
             Como te pagan dos veces al mes, dinos con cuál de los dos pagos cubres este gasto. Si lo
             cubres con los dos, elige «Mitad y mitad».

@@ -55,13 +55,16 @@ async function FixedPocket({ params, searchParams }: Props) {
 
   const today = todayInTimeZone(user.timeZone);
   const money = (amount: number) => formatMoney(amount, { currency: user.currency });
-  const { fixed, balance } = pocket;
-  const progress = pocketProgress(balance, fixed.amount);
+  const { fixed, balance, payment } = pocket;
+  const progress = pocketProgress(balance, payment);
   const lastPayment = pocket.movements.find((movement) => movement.kind === "expense");
   const { dueOn, paidThisMonth } = pocketDue(today, fixed.due_day, {
     unpaidDueOn: pocket.nextDueOn,
     lastPaymentOn: lastPayment?.fixed_due_on ?? lastPayment?.occurred_on ?? null,
   });
+  // Por partes, sin una parte pendiente no hay nada que pagar hasta el siguiente pago.
+  const waiting = fixed.per_period && !pocket.nextDueOn;
+  const isPaid = fixed.per_period ? waiting && lastPayment !== undefined : paidThisMonth;
   const path = fixedPocketPath(id);
 
   // Con tarjeta no se paga desde aquí: la app anota el cobro sola el día de pago.
@@ -87,8 +90,10 @@ async function FixedPocket({ params, searchParams }: Props) {
           {money(balance)}
         </p>
         <p className="text-sm text-muted-foreground">
-          de {money(fixed.amount)} · {paidThisMonth ? "el próximo vence" : "vence"}{" "}
-          {onDayLabel(dueOn, today)}
+          de {money(payment)} ·{" "}
+          {waiting
+            ? "una parte cada quincena"
+            : `${paidThisMonth ? "el próximo vence" : "vence"} ${onDayLabel(dueOn, today)}`}
         </p>
         {balance > 0 && (
           <p className="text-sm text-muted-foreground">
@@ -100,11 +105,13 @@ async function FixedPocket({ params, searchParams }: Props) {
               .join(" · ")}
           </p>
         )}
-        {paidThisMonth ? (
+        {isPaid ? (
           <p className="mt-2.5 flex items-center gap-1.5 text-sm text-muted-foreground">
             <Check aria-hidden="true" className="size-4 text-libre" />
             <span>
-              <span className="font-semibold text-libre">Ya pagaste este mes.</span>{" "}
+              <span className="font-semibold text-libre">
+                Ya pagaste {fixed.per_period ? "esta quincena" : "este mes"}.
+              </span>{" "}
               {lastPayment ? `Pagado ${onDayLabel(lastPayment.occurred_on, today)}.` : ""}
             </span>
           </p>
@@ -112,7 +119,7 @@ async function FixedPocket({ params, searchParams }: Props) {
           <>
             <div
               role="img"
-              aria-label={`${money(balance)} de ${money(fixed.amount)}`}
+              aria-label={`${money(balance)} de ${money(payment)}`}
               className="mt-2.5 flex h-2.5 overflow-hidden rounded-full bg-border"
             >
               <span

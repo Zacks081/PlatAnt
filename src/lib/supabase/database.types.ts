@@ -151,14 +151,14 @@ isOneToOne: false
                   ]
                 },"fixed_expenses": {
                   Row: {
-                    "active": boolean,"amount": number,"card_from": string | null,"category_id": string | null,"created_at": string,"due_day": number,"id": string,"name": string,"split": Database["public"]['Enums']["expense_split"],"updated_at": string,"user_id": string
+                    "active": boolean,"amount": number,"card_from": string | null,"category_id": string | null,"created_at": string,"due_day": number,"id": string,"name": string,"per_period": boolean,"split": Database["public"]['Enums']["expense_split"],"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"amount": number,"card_from"?: string | null,"category_id"?: string | null,"created_at"?: string,"due_day": number,"id"?: string,"name": string,"split"?: Database["public"]['Enums']["expense_split"],"updated_at"?: string,"user_id"?: string
+                    "active"?: boolean,"amount": number,"card_from"?: string | null,"category_id"?: string | null,"created_at"?: string,"due_day": number,"id"?: string,"name": string,"per_period"?: boolean,"split"?: Database["public"]['Enums']["expense_split"],"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "active"?: boolean,"amount"?: number,"card_from"?: string | null,"category_id"?: string | null,"created_at"?: string,"due_day"?: number,"id"?: string,"name"?: string,"split"?: Database["public"]['Enums']["expense_split"],"updated_at"?: string,"user_id"?: string
+                    "active"?: boolean,"amount"?: number,"card_from"?: string | null,"category_id"?: string | null,"created_at"?: string,"due_day"?: number,"id"?: string,"name"?: string,"per_period"?: boolean,"split"?: Database["public"]['Enums']["expense_split"],"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -512,6 +512,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"month_day":
+{ Args: { "p_day": number,"p_month": string }; Returns: string
+                           },
 "move_fixed_pocket":
 { Args: { "p_amount": number,"p_fixed_expense": string,"p_into_pocket": boolean,"p_occurred_on": string,"p_source"?: Database["public"]['Enums']["pocket_kind"] }; Returns: string
                            },

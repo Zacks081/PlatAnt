@@ -5,6 +5,7 @@ import type { CurrentUser } from "@/lib/auth/session";
 import { formatIsoDate, todayInTimeZone } from "@/lib/dates";
 import { getCategories, getPockets, type Db, type MovementKind } from "@/lib/movements/data";
 import { POCKET_LABELS } from "@/lib/movements/format";
+import { DEFAULT_CATEGORIES } from "@/lib/movements/validation";
 
 /** Lo que necesita el formulario de un movimiento: categorías, bolsillos y fechas. */
 export async function movementFormData(
@@ -20,9 +21,11 @@ export async function movementFormData(
     db.from("credit_cards").select("monthly_rate, rate_is_estimated").maybeSingle(),
   ]);
   const today = todayInTimeZone(user.timeZone);
-  const visible = categories.filter(
-    (category) => !category.archived_at || category.id === currentCategoryId,
-  );
+  const isDefault = (name: string) => DEFAULT_CATEGORIES.includes(name);
+  // Primero las categorías propias y después las que trae la app.
+  const visible = categories
+    .filter((category) => !category.archived_at || category.id === currentCategoryId)
+    .sort((a, b) => Number(isDefault(a.name)) - Number(isDefault(b.name)));
 
   return {
     categories: visible.map((category): Option => ({ value: category.id, label: category.name })),

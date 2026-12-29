@@ -126,7 +126,7 @@ function GoalCard({
   const now = status.done
     ? ""
     : status.reserve > 0
-      ? ` De ${thisPeriod} se separan ${money(status.reserve)}.`
+      ? ` De ${thisPeriod} se separan ${money(status.reserve)}: si no los aportas tú, pasan solos a la meta cuando te vuelvan a pagar.`
       : status.now > 0
         ? ` Ya aportaste ${money(status.now)} ${thisPeriod}.`
         : "";

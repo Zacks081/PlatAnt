@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { Db } from "@/lib/movements/data";
+import { fixedPayment, type PendingPayment } from "@/lib/pockets/fixed";
 
 /** Lectura de los bolsillos de los gastos fijos, con la sesión del usuario. */
 
@@ -13,7 +14,7 @@ function check<T>(result: { data: T; error: { message: string } | null }): NonNu
   return result.data as NonNullable<T>;
 }
 
-const FIXED_FIELDS = "id, name, amount, due_day" as const;
+const FIXED_FIELDS = "id, name, amount, due_day, split, per_period, card_from" as const;
 
 /** Los bolsillos de los gastos fijos que siguen vigentes, con su saldo, por gasto fijo. */
 export async function getFixedPockets(db: Db) {
@@ -54,7 +55,7 @@ export async function getFixedPockets(db: Db) {
 export async function getFixedPocket(db: Db, fixedExpenseId: string) {
   const { data: row, error } = await db
     .from("pockets")
-    .select(`id, fixed_expenses(${FIXED_FIELDS}, card_from)`)
+    .select(`id, fixed_expenses(${FIXED_FIELDS})`)
     .eq("fixed_expense_id", fixedExpenseId)
     .is("archived_at", null)
     .maybeSingle();
@@ -66,7 +67,7 @@ export async function getFixedPocket(db: Db, fixedExpenseId: string) {
     db.rpc("fixed_pocket_funds", { p_pocket: row.id, p_kind: "cash" }),
     db
       .from("set_asides")
-      .select("due_on")
+      .select("due_on, amount")
       .eq("fixed_expense_id", fixedExpenseId)
       .is("paid_movement_id", null)
       .order("due_on")
@@ -88,11 +89,40 @@ export async function getFixedPocket(db: Db, fixedExpenseId: string) {
   return {
     pocketId: row.id,
     fixed: row.fixed_expenses,
+    /** Lo que se paga de una vez. */
+    payment: fixedPayment(row.fixed_expenses, nextDue.data?.amount),
     balance: funds.account + funds.cash,
     funds,
     nextDueOn: nextDue.data?.due_on ?? null,
     movements: check(movements),
   };
+}
+
+/**
+ * Los pagos de gastos fijos que faltan por registrar, uno por gasto (el más antiguo). No incluye
+ * los que cobra la tarjeta: esos los anota la app sola.
+ */
+export async function getPendingPayments(db: Db) {
+  const { data, error } = await db
+    .from("set_asides")
+    .select("fixed_expense_id, amount, due_on, fixed_expenses!inner(name, amount, per_period)")
+    .is("paid_movement_id", null)
+    .is("fixed_expenses.card_from", null)
+    .eq("fixed_expenses.active", true)
+    .order("due_on");
+  if (error) throw new Error(`No se pudieron cargar los pagos pendientes: ${error.message}`);
+  const first = new Map<string, PendingPayment>();
+  for (const row of data) {
+    const id = row.fixed_expense_id;
+    if (!id || first.has(id)) continue;
+    first.set(id, {
+      id,
+      name: row.fixed_expenses.name,
+      dueOn: row.due_on,
+      amount: fixedPayment(row.fixed_expenses, row.amount),
+    });
+  }
+  return [...first.values()];
 }
 
 export type FixedPocket = NonNullable<Awaited<ReturnType<typeof getFixedPocket>>>;

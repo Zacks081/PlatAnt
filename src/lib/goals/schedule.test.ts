@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { parseIsoDate, type CalendarDate } from "@/lib/dates";
 
-import { goalStatus, goalsReserve, type Goal, type GoalPeriod } from "./schedule";
+import { goalsCarry, goalStatus, goalsReserve, type Goal, type GoalPeriod } from "./schedule";
 
 const d = (text: string) => parseIsoDate(text) as CalendarDate;
 const PAY_DAYS = [15, 30];
@@ -146,5 +146,39 @@ describe("goalsReserve", () => {
     const withDate = goal({ saved: 85_715, moves: [{ on: d("2026-12-16"), amount: 85_715 }] });
     const noDate = goal({ id: "colchon", targetDate: null, contribution: 50_000 });
     expect(goalsReserve([withDate, noDate], d("2026-12-21"), PAY_DAYS, DEC_15)).toBe(50_000);
+  });
+});
+
+describe("goalsCarry", () => {
+  const fixedGoal = (id: string, contribution: number, overrides: Partial<Goal> = {}) =>
+    goal({ id, targetDate: null, contribution, ...overrides });
+  const carry = (goals: Goal[], available: number) =>
+    goalsCarry(goals, d("2026-12-30"), PAY_DAYS, DEC_15, available).map((row) => [
+      row.goal.id,
+      row.amount,
+    ]);
+  const trip = fixedGoal("viaje", 90_000);
+  const bike = fixedGoal("moto", 40_000);
+
+  it("pasa lo separado que nadie aportó; lo ya aportado no se repite", () => {
+    expect(carry([trip, bike], 80_000)).toEqual([
+      ["viaje", 90_000],
+      ["moto", 40_000],
+    ]);
+    const done = { saved: 90_000, moves: [{ on: d("2026-12-15"), amount: 90_000 }] };
+    expect(carry([fixedGoal("viaje", 90_000, done), bike], 0)).toEqual([["moto", 40_000]]);
+  });
+
+  it("si se gastó de más, solo pasa lo que quedó", () => {
+    expect(carry([trip, bike], -30_000)).toEqual([
+      ["viaje", 90_000],
+      ["moto", 10_000],
+    ]);
+    expect(carry([trip, bike], -400_000)).toEqual([]);
+  });
+
+  it("si el pago se demora, el aporte de esos días cuenta para la quincena que sigue abierta", () => {
+    const late = { saved: 90_000, moves: [{ on: d("2026-12-31"), amount: 90_000 }] };
+    expect(status(fixedGoal("viaje", 90_000, late), "2027-01-02").reserve).toBe(0);
   });
 });

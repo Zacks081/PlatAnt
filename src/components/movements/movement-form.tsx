@@ -173,33 +173,37 @@ export function MovementForm({
         <p role="alert" className="px-1 text-sm text-gasto empty:hidden">
           {state.message}
         </p>
-        {state.counted ? (
+        {/* Ya dijo que no es el pago de un gasto fijo: no se vuelve a preguntar. */}
+        {state.ask?.name !== "fixed" && state.values?.fixed === "no" && (
+          <input type="hidden" name="fixed" value="no" />
+        )}
+        {state.ask ? (
           <div
             role="alert"
             className="flex flex-col gap-3 rounded-[24px] border border-estado-regular-borde bg-estado-regular-fondo p-5"
           >
-            <p className="font-semibold text-foreground">{state.counted.question}</p>
-            <p className="text-sm text-estado-regular-texto">{state.counted.hint}</p>
+            <p className="font-semibold text-foreground">{state.ask.question}</p>
+            <p className="text-sm text-estado-regular-texto">{state.ask.hint}</p>
             <Button
               type="submit"
-              name="counted"
-              value={`yes:${state.counted.on}`}
+              name={state.ask.name}
+              value={state.ask.yes.value}
               size="lg"
               disabled={isPending}
               className="w-full"
             >
-              Sí, ya estaba contemplado
+              {state.ask.yes.label}
             </Button>
             <Button
               type="submit"
-              name="counted"
-              value={`no:${state.counted.on}`}
+              name={state.ask.name}
+              value={state.ask.no.value}
               variant="outline"
               size="lg"
               disabled={isPending}
               className="w-full"
             >
-              No, no estaba contemplado
+              {state.ask.no.label}
             </Button>
           </div>
         ) : (

@@ -118,7 +118,8 @@ export function PocketPayForm({
   source,
   dueLabel,
   recordedAs,
-}: CommonProps & { dueLabel: string; recordedAs: string }) {
+  note,
+}: CommonProps & { dueLabel: string; recordedAs: string; note?: string }) {
   const [state, formAction, isPending] = useActionState(action, {});
   const value = (name: string, saved: string | number | undefined = "") =>
     state.values?.[name] ?? String(saved);
@@ -160,6 +161,7 @@ export function PocketPayForm({
         />
         <StaticRow label="Se registra como" value={recordedAs} />
       </FieldCard>
+      {note && <p className="px-1 text-[13px] text-muted-foreground">{note}</p>}
 
       <div className="mt-auto flex flex-col gap-3 pt-4">
         <p role="alert" className="px-1 text-sm text-gasto empty:hidden">

@@ -31,8 +31,8 @@ export type Goal = {
   moves: readonly { on: CalendarDate; amount: number }[];
 };
 
-/** La quincena actual: su pago del calendario y cuándo empezó y termina. */
-export type GoalPeriod = { pay: PayInstance; startsOn: CalendarDate; nextPayOn: CalendarDate };
+/** La quincena actual: su pago del calendario y cuándo empezó. */
+export type GoalPeriod = { pay: PayInstance; startsOn: CalendarDate };
 
 /** El pago del calendario en el que cae una fecha: el último que llegó en o antes de ella. */
 function payOn(date: CalendarDate, payDays: readonly number[]): PayInstance {
@@ -64,11 +64,10 @@ export function goalStatus(
 
   const current = period?.pay ?? payOn(today, payDays);
   const end = goal.targetDate ? payOn(goal.targetDate, payDays) : null;
+  // Hasta `today`, y no hasta el pago esperado: si el pago se demora, la quincena sigue.
   const moves = period
     ? goal.moves.filter(
-        (item) =>
-          compareDates(item.on, period.startsOn) >= 0 &&
-          compareDates(item.on, period.nextPayOn) < 0,
+        (item) => compareDates(item.on, period.startsOn) >= 0 && compareDates(item.on, today) <= 0,
       )
     : [];
   const now = moves.reduce((total, item) => total + Math.max(0, item.amount), 0);
@@ -135,4 +134,25 @@ export function goalsReserve(
   period: GoalPeriod,
 ): number {
   return goals.reduce((total, goal) => total + goalStatus(goal, today, payDays, period).reserve, 0);
+}
+
+/**
+ * Lo que la quincena que termina tenía separado para cada meta y nadie aportó: pasa a la meta con
+ * el pago siguiente, para que no vuelva a quedar libre. Si se gastó de más (`available` negativo),
+ * esa plata ya no está, así que solo pasa lo que quedó.
+ */
+export function goalsCarry<G extends Goal>(
+  goals: readonly G[],
+  today: CalendarDate,
+  payDays: readonly number[],
+  period: GoalPeriod,
+  available: number,
+): { goal: G; amount: number }[] {
+  let left = goalsReserve(goals, today, payDays, period) + Math.min(0, available);
+  return goals.flatMap((goal) => {
+    const amount = Math.min(left, goalStatus(goal, today, payDays, period).reserve);
+    if (amount <= 0) return [];
+    left -= amount;
+    return [{ goal, amount }];
+  });
 }

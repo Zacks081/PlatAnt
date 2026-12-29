@@ -13,7 +13,7 @@ import {
 } from "@/components/onboarding/screen";
 import { formatMoney } from "@/lib/money";
 import { getFixedExpenses, getSeparated, openStep } from "@/lib/onboarding/data";
-import { SPLIT_LABELS } from "@/lib/onboarding/labels";
+import { fixedExpenseDetail } from "@/lib/onboarding/labels";
 import { stepPath } from "@/lib/onboarding/steps";
 
 export const metadata: Metadata = { title: "Gastos fijos" };
@@ -44,13 +44,7 @@ async function FixedExpenses() {
         items={expenses.map((expense) => ({
           href: `${stepPath(3)}/${expense.id}`,
           name: expense.name,
-          detail: [
-            `Día ${expense.due_day}`,
-            user.payFrequency === "biweekly" ? SPLIT_LABELS[expense.split] : null,
-            expense.card_from ? "Con tarjeta" : null,
-          ]
-            .filter(Boolean)
-            .join(" · "),
+          detail: fixedExpenseDetail(expense, user.payFrequency === "biweekly"),
           extra: separated.fixed.get(expense.id)
             ? `Separado ${money(separated.fixed.get(expense.id)!)}`
             : undefined,

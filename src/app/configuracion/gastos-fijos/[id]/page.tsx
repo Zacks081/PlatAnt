@@ -55,6 +55,7 @@ async function FixedExpense({ params }: Props) {
             dueDay: expense.due_day,
             split: expense.split,
             paidWith: expense.card_from ? "credit_card" : "account",
+            parts: expense.per_period ? "two" : "one",
           }
         }
         separated={

@@ -61,10 +61,7 @@ async function Register({ params, searchParams }: Props) {
     kind === "expense" ? getCardData(db, user.timeZone) : null,
   ]);
 
-  // Para registrar en segundos: la última categoría y el último bolsillo, si siguen disponibles.
-  const categoryId = form.categories.some((option) => option.value === lastUsed?.category_id)
-    ? lastUsed?.category_id
-    : form.categories[0]?.value;
+  // Se propone la cuenta o el efectivo del último registro. La categoría la elige la persona.
   const pocketId = form.pockets.some((option) => option.value === lastUsed?.pocket_id)
     ? lastUsed?.pocket_id
     : form.pockets[0]?.value;
@@ -84,7 +81,6 @@ async function Register({ params, searchParams }: Props) {
         today={form.today}
         minDate={form.minDate}
         initial={{
-          categoryId: categoryId ?? undefined,
           pocketId: pocketId ?? undefined,
           date: form.todayIso,
         }}

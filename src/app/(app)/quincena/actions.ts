@@ -7,6 +7,7 @@ import { z } from "zod";
 import { addDays, compareDates, formatIsoDate, parseIsoDate, todayInTimeZone } from "@/lib/dates";
 import { setFlash } from "@/lib/flash";
 import { firstFieldErrors, readForm, type FormState } from "@/lib/forms";
+import { moveSavings, pendingSavings } from "@/lib/goals/carry";
 import { formatMoney } from "@/lib/money";
 import { onDayLabel } from "@/lib/movements/format";
 import { MAX_AMOUNT, parseMoneyInput } from "@/lib/money-input";
@@ -112,6 +113,9 @@ export async function registerPay(
     };
   }
 
+  // Antes de abrir la quincena nueva: lo que la anterior tenía separado para las metas.
+  const savings = last ? await pendingSavings(db, user, last.id, formatIsoDate(date)) : [];
+
   const { data: periodId, error } = await db.rpc("open_pay_period", {
     p_amount: amount,
     p_received_on: formatIsoDate(date),
@@ -145,12 +149,22 @@ export async function registerPay(
     .eq("pay_period_id", periodId)
     .eq("origin", "set_aside")
     .eq("fixed_prior", false);
+  const saved = last && savings.length > 0 && (await moveSavings(db, last, periodId, savings));
+  const savedTotal = savings.reduce((sum, row) => sum + row.amount, 0);
   const count = rows?.length ?? 0;
   const total = (rows ?? []).reduce((sum, row) => sum + row.amount, 0);
+  const moved = [
+    count > 0 && `${money(total)} a ${count} ${count === 1 ? "bolsillo" : "bolsillos"}`,
+    saved && `${money(savedTotal)} a tus metas`,
+  ].filter(Boolean);
+  const failed =
+    savedTotal > 0 && !saved
+      ? `. No pudimos pasar ${money(savedTotal)} a tus metas: hazlo desde Metas`
+      : "";
   await setFlash(
-    count > 0
-      ? `${PERIOD_WORDS[user.payFrequency].opened}: pasamos ${money(total)} a ${count} ${count === 1 ? "bolsillo" : "bolsillos"}`
-      : `Pago de ${money(amount)} guardado`,
+    (moved.length > 0
+      ? `${PERIOD_WORDS[user.payFrequency].opened}: pasamos ${moved.join(" y ")}`
+      : `Pago de ${money(amount)} guardado`) + failed,
   );
   finish(last ? periodClosingPath(last.id) : QUINCENA_PATH);
 }
